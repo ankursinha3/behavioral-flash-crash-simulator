@@ -15,7 +15,9 @@ static std::vector<char> slurp(const std::string& path) {
 static std::vector<char> run(uint64_t seed, double minutes, const std::string& path, Qty mm_limit = 5000) {
     {
         Sim s(seed, Time(minutes * 60 * SEC), path);
-        add_baseline_agents(s, 30, 20, mm_limit);
+        PopulationConfig c;
+        c.mm_inv_limit = mm_limit;
+        add_population(s, c);
         s.run();
     }  // Logger flushes on destruction
     return slurp(path);
@@ -77,6 +79,21 @@ int main() {
         for (size_t i = 0; i + 38 <= log.size(); i += 38)
             if (log[i + 8] == char(Ev::MMState) && log[i + 22] == 1) stressed = true;  // price field low byte = state
         CHECK(stressed);
+    }
+
+    // Fundamental path depends only on the seed, not on which other agents are present (decision D6).
+    {
+        auto path_for = [](int n_mm) {
+            Sim s(5, 120 * SEC, "test_f.bin");
+            PopulationConfig c;
+            c.n_mm = n_mm;
+            MarketClock& clock = add_population(s, c);
+            s.run();
+            return clock.fundamental;
+        };
+        auto f1 = path_for(20), f2 = path_for(5);
+        CHECK(f1.size() > 100 && f1 == f2);
+        CHECK(f1.front() != f1.back());
     }
 
     std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);

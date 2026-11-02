@@ -134,7 +134,8 @@ public:
 // One 38-byte little-endian record per event: t(i64) type(u8) side(u8) agent(u32) id(u64) price(i64) qty(i64).
 // Trade records: agent = buyer, id = seller agent id, side = aggressor.
 // MMState records: price = new state (0 normal, 1 stressed, 2 suspended), qty = inventory.
-enum class Ev : uint8_t { Add = 1, Market = 2, Cancel = 3, Trade = 4, MMState = 5 };
+// Snapshot records (every 100 ms): price = best bid, qty = best ask (INT64_MIN when that side is empty), id = fundamental in ticks.
+enum class Ev : uint8_t { Add = 1, Market = 2, Cancel = 3, Trade = 4, MMState = 5, Snapshot = 6 };
 
 class Logger {
     std::FILE* f_ = nullptr;
@@ -142,6 +143,8 @@ class Logger {
     template <class T> void put(T v) { std::fwrite(&v, sizeof v, 1, f_); }
 
 public:
+    bool full = true;  // false: only trades, MM states and snapshots (about 100x smaller; use for sweeps)
+
     explicit Logger(const std::string& path) : buf_(1 << 20) {
         f_ = std::fopen(path.c_str(), "wb");
         if (!f_) throw std::runtime_error("cannot open log file " + path);
@@ -221,6 +224,7 @@ public:
     }
 
     Time now() const { return now_; }
+    Time end() const { return end_; }
     Price last_trade() const { return last_trade_; }
     uint64_t trade_count() const { return trades_; }
     double mid() const {
@@ -233,7 +237,7 @@ public:
 
     uint64_t limit(uint32_t agent, Side side, Price px, Qty qty, Time lifetime) {
         uint64_t id = next_order_++;
-        log.write(now_, Ev::Add, side, agent, id, px, qty);
+        if (log.full) log.write(now_, Ev::Add, side, agent, id, px, qty);
         auto trades = book.submit({id, agent, side, px, qty}, true);
         if (book.contains(id)) push(now_ + lifetime, 1, id);
         settle(trades);
@@ -243,12 +247,12 @@ public:
     void market(uint32_t agent, Side side, Qty qty) {
         uint64_t id = next_order_++;
         Price px = side == Side::Buy ? std::numeric_limits<Price>::max() : std::numeric_limits<Price>::min();
-        log.write(now_, Ev::Market, side, agent, id, 0, qty);
+        if (log.full) log.write(now_, Ev::Market, side, agent, id, 0, qty);
         settle(book.submit({id, agent, side, px, qty}, false));  // unfilled remainder is dropped
     }
 
     void cancel(uint64_t order_id) {
-        if (auto o = book.cancel(order_id)) log.write(now_, Ev::Cancel, o->side, o->owner, o->id, o->price, o->qty);
+        if (auto o = book.cancel(order_id); o && log.full) log.write(now_, Ev::Cancel, o->side, o->owner, o->id, o->price, o->qty);
     }
 
     void run() {

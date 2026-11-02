@@ -2,9 +2,20 @@
 
 Do psychologically realistic market makers and loss-averse traders change the frequency and shape of flash crashes in a high-fidelity limit order book? This repo is the C++ simulator for that research project.
 
-## Status: Phase 2 (simulation core)
+## Status: Phase 3 (baseline validation) in progress
 
-Done:
+Phase 3 added:
+
+- Fundamental value: Ornstein–Uhlenbeck path on a fixed 1 s grid, owned by the market clock (agent 0), so for a given seed it is identical in every condition
+- Market clock: every 100 ms it updates the momentum signals and logs a snapshot (best bid, best ask, fundamental)
+- Fundamentalist and momentum traders (Gao Eq. 2 and 3)
+- Lite log mode, the default: trades, market maker states and snapshots only, about 10 MB per simulated day instead of 780 MB
+- `key=value` parameter overrides on the command line (see `PopulationConfig::set` in `src/agents.hpp`)
+- `analysis/stylized_facts.py`: the Phase 3 gate
+
+Calibration is not finished. With Gao's parameters the market makers pin the price, so 90% of 1-second returns are zero. The best candidate so far is `mm_quote_rate=1 mm_cancel_rate=2 gamma=30 beta_long=0.6`. It gives realistic tails and 1-second volatility clustering, but no clustering at 30 seconds or more.
+
+Phase 2 (simulation core) done:
 
 - Price-time priority matching engine (limit, market, cancel, partial fills)
 - Event-driven kernel: one priority queue ordered by (time, sequence number), integer nanosecond clock
@@ -23,6 +34,8 @@ cmake -S . -B build
 cmake --build build -j
 ./build/tests                 # runs all checks
 ./build/sim 42 run.bin 6.5    # seed, log path, session hours
+./build/sim 42 run.bin 6.5 lite mm_quote_rate=1 mm_cancel_rate=2   # with overrides
+python3 analysis/stylized_facts.py run.bin                         # Phase 3 gate (needs numpy)
 ```
 
 ## Log format
@@ -38,6 +51,8 @@ Each event is one 38-byte little-endian record:
 | id | uint64 | order id; for trades, the seller's agent id |
 | price | int64 | ticks (1 tick = 0.01); for state records, the new state (0 normal, 1 stressed, 2 suspended) |
 | qty | int64 | quantity; for state records, the inventory |
+
+Type 6 records are 100 ms snapshots: price = best bid, qty = best ask (INT64_MIN when that side is empty), id = fundamental value in ticks. In lite mode (the default), only types 4, 5 and 6 are written.
 
 Read it in Python:
 
