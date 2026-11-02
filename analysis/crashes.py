@@ -62,6 +62,26 @@ def trailing_max(x, w):
     return maximum_filter1d(x, size=w + 1, origin=w // 2, mode="nearest")
 
 
+def merge_events(events):
+    """One episode per move: when the drawdown hovers around the threshold it crosses in and out, which
+    splits one move into several overlapping events. Merge events of the same kind whose
+    [t_start, t_extreme] intervals overlap, keeping the largest. Idempotent, so it is also applied to
+    stored sweep results."""
+    out = []
+    for kind in ("crash", "flare"):
+        group = None
+        for e in sorted((e for e in events if e["kind"] == kind), key=lambda e: e["t_start"]):
+            if group and e["t_start"] <= group["end"]:
+                group["end"] = max(group["end"], e["t_extreme"])
+                if e["size_sigmas"] > group["best"]["size_sigmas"]:
+                    group["best"] = e
+            else:
+                if group: out.append(group["best"])
+                group = {"end": e["t_extreme"], "best": e}
+        if group: out.append(group["best"])
+    return sorted(out, key=lambda e: e["t_extreme"])
+
+
 def detect_A(mid, spread, depth, sigma, k=3.0):
     lm = np.log(mid)
     thr = k * sigma
@@ -91,7 +111,7 @@ def detect_A(mid, spread, depth, sigma, k=3.0):
                 "max_spread_ticks": float(np.nanmax(spread[win])),
                 "min_depth": float(np.nanmin(depth[win])) if np.isfinite(depth[win]).any() else None,
             })
-    return sorted(out, key=lambda e: e["t_extreme"])
+    return merge_events(out)
 
 
 def detect_B(ev, min_ticks=10, min_move=0.008, max_s=1.5):
@@ -138,6 +158,14 @@ def selftest():
     assert len(v) == 1 and v[0]["flash"] and -3.3 < v[0]["depth_%"] < -2.7, v
     assert len(l) == 1 and not l[0]["flash"] and l[0]["recovered_10min_frac"] < 0.2, l
     assert len(ev_A) == 2, ev_A  # no false alarms in the calm stretches
+
+    # A drop that hovers around the threshold is one episode, not several.
+    w = np.log(100) + np.zeros(4000)
+    w[1000:1100] -= np.linspace(0, 3 * sig, 100)
+    w[1100:1700] -= 3 * sig + 0.3 * sig * np.sin(np.arange(600) / 15)   # wobbles across 3 sigma
+    w[1700:] -= 3.3 * sig
+    hover = [e for e in detect_A(np.exp(w), np.ones(4000), np.ones(4000), sig, k=3) if e["kind"] == "crash"]
+    assert len(hover) == 1, hover
 
     # Definition B: 12 down-ticks of 10 ticks each in 1 s (-1.2%) is one event; slower or smaller runs are not.
     def trades(prices, dt):

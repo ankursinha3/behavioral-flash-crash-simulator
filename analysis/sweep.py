@@ -103,6 +103,7 @@ def collate(name):
             row = {**key, **{k: r[k] for k in ("daily_vol_%", "mm_quoting_share", "mean_spread_ticks",
                                               "price_min", "hold_loss_averse_s", "hold_neutral_s")}}
             row.update({f"mm_exits_reason{k}": v for k, v in r["mm_exits"].items()})
+            r["events_A"] = [e for k in KS for e in crashes.merge_events([e for e in r["events_A"] if e["k"] == k])]
             for k in KS:
                 A = [e for e in r["events_A"] if e["k"] == k]
                 row[f"A{k}_crashes"] = sum(e["kind"] == "crash" for e in A)
