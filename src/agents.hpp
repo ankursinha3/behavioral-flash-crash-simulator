@@ -15,14 +15,69 @@ inline void place_offset_limit(Sim& s, Agent& a, Side side, double mu, double si
     s.limit(a.id, side, px, size, a.rng.exp_ns(cancel_rate));
 }
 
+// Market clock (not a trader): every 100 ms it updates the momentum signals and logs a snapshot.
+// It also owns the fundamental value (decision D6): an Ornstein-Uhlenbeck path on a fixed 1 s grid,
+// drawn from this agent's generator before trading starts, so for a given seed it is identical in every condition.
+struct MarketClock : Agent {
+    Time step = SEC / 10;
+    double v0 = 10000;              // ticks
+    double sigma = 0.65;            // ticks per sqrt(second): about 1% daily volatility over 6.5 h
+    double half_life = 23400;       // seconds of mean reversion toward v0
+    double alpha_short = 0.9, alpha_long = 0.001;  // Gao EWMA decay rates per 100 ms step
+
+    // Volatility-driven activity (added to Gao's model to get volatility clustering beyond a few seconds):
+    // activity = (recent variance / long-run variance)^eta, clamped to [0.2, 5]. eta = 0 reproduces Gao exactly.
+    // Motivation: order flow is self-exciting (Hawkes-type intensity), so busy periods follow busy periods.
+    double eta = 0, tau_fast = 60, tau_slow = 1800;  // seconds
+    double v_fast = 0, v_slow = 0;
+
+    std::vector<double> fundamental;  // ticks, one value per second
+    double m_short = 0, m_long = 0;   // momentum signals in points per step
+    double last_mid = 0;
+
+    double value(Time t) const { return fundamental[std::min<size_t>(size_t(t / SEC), fundamental.size() - 1)]; }
+
+    double activity() const {
+        if (eta == 0 || v_slow <= 0 || v_fast <= 0) return 1.0;
+        return std::clamp(std::pow(v_fast / v_slow, eta), 0.2, 5.0);
+    }
+
+    void start(Sim& s) override {
+        double theta = std::log(2.0) / half_life, decay = std::exp(-theta);
+        double sd = sigma * std::sqrt((1 - decay * decay) / (2 * theta));  // exact OU step of 1 s
+        fundamental.assign(size_t(s.end() / SEC) + 2, v0);
+        for (size_t i = 1; i < fundamental.size(); ++i)
+            fundamental[i] = v0 + (fundamental[i - 1] - v0) * decay + sd * rng.normal();
+        last_mid = s.mid();
+        s.wakeup(id, s.now() + step);
+    }
+
+    void on_wakeup(Sim& s) override {
+        double m = s.mid(), r = (m - last_mid) / POINT;
+        m_short = (1 - alpha_short) * m_short + alpha_short * r;
+        m_long = (1 - alpha_long) * m_long + alpha_long * r;
+        double dt = double(step) / SEC;
+        v_fast += dt / tau_fast * (r * r - v_fast);
+        v_slow += dt / tau_slow * (r * r - v_slow);
+        last_mid = m;
+        constexpr Price none = std::numeric_limits<Price>::min();
+        s.log.write(s.now(), Ev::Snapshot, Side::Buy, id, uint64_t(std::llround(value(s.now()))),
+                    s.book.best_bid().value_or(none), s.book.best_ask().value_or(none));
+        s.wakeup(id, s.now() + step);
+    }
+};
+
 // Zero-intelligence trader (decision D4): random side; limit order at a log-normal distance from mid,
-// or a market order with probability rho / (1 + rho).
+// or a market order with probability rho / (1 + rho). Its arrival rate scales with clock->activity().
 struct ZIAgent : Agent {
+    const MarketClock* clock = nullptr;  // optional; without it the rate is constant
     double rate = 0.114;           // orders per second (Gao: theta = sigma_NT / N_NT = 0.34 / 30 per step)
     double rho = 0.2;              // market : limit ratio (Gao)
     double mu = 1.93, sigma = 0.3; // log-normal distance from mid, in ticks (Gao App. C; units unconfirmed)
     double cancel_rate = 0.050;    // per second (Gao: 0.005 per step)
     Qty size = 100;
+
+    double now_rate() const { return rate * (clock ? clock->activity() : 1.0); }
 
     void start(Sim& s) override { s.wakeup(id, s.now() + rng.exp_ns(rate)); }
 
@@ -30,7 +85,7 @@ struct ZIAgent : Agent {
         Side side = rng.coin() ? Side::Buy : Side::Sell;
         if (rng.uniform() < rho / (1.0 + rho)) s.market(id, side, size);
         else place_offset_limit(s, *this, side, mu, sigma, size, cancel_rate);
-        s.wakeup(id, s.now() + rng.exp_ns(rate));
+        s.wakeup(id, s.now() + rng.exp_ns(now_rate()));
     }
 };
 
@@ -107,44 +162,6 @@ struct MechanicalMM : Agent {
     }
 };
 
-// Market clock (not a trader): every 100 ms it updates the momentum signals and logs a snapshot.
-// It also owns the fundamental value (decision D6): an Ornstein-Uhlenbeck path on a fixed 1 s grid,
-// drawn from this agent's generator before trading starts, so for a given seed it is identical in every condition.
-struct MarketClock : Agent {
-    Time step = SEC / 10;
-    double v0 = 10000;              // ticks
-    double sigma = 0.65;            // ticks per sqrt(second): about 1% daily volatility over 6.5 h
-    double half_life = 23400;       // seconds of mean reversion toward v0
-    double alpha_short = 0.9, alpha_long = 0.001;  // Gao EWMA decay rates per 100 ms step
-
-    std::vector<double> fundamental;  // ticks, one value per second
-    double m_short = 0, m_long = 0;   // momentum signals in points per step
-    double last_mid = 0;
-
-    double value(Time t) const { return fundamental[std::min<size_t>(size_t(t / SEC), fundamental.size() - 1)]; }
-
-    void start(Sim& s) override {
-        double theta = std::log(2.0) / half_life, decay = std::exp(-theta);
-        double sd = sigma * std::sqrt((1 - decay * decay) / (2 * theta));  // exact OU step of 1 s
-        fundamental.assign(size_t(s.end() / SEC) + 2, v0);
-        for (size_t i = 1; i < fundamental.size(); ++i)
-            fundamental[i] = v0 + (fundamental[i - 1] - v0) * decay + sd * rng.normal();
-        last_mid = s.mid();
-        s.wakeup(id, s.now() + step);
-    }
-
-    void on_wakeup(Sim& s) override {
-        double m = s.mid(), r = (m - last_mid) / POINT;
-        m_short = (1 - alpha_short) * m_short + alpha_short * r;
-        m_long = (1 - alpha_long) * m_long + alpha_long * r;
-        last_mid = m;
-        constexpr Price none = std::numeric_limits<Price>::min();
-        s.log.write(s.now(), Ev::Snapshot, Side::Buy, id, uint64_t(std::llround(value(s.now()))),
-                    s.book.best_bid().value_or(none), s.book.best_ask().value_or(none));
-        s.wakeup(id, s.now() + step);
-    }
-};
-
 // Fundamentalist (Gao Eq. 2): market orders only, toward the fundamental; one attempt every 10 s.
 struct Fundamentalist : Agent {
     const MarketClock& clock;
@@ -182,7 +199,7 @@ struct Momentum : Agent {
 
     void on_wakeup(Sim& s) override {
         double d = beta * std::tanh(gamma * (long_term ? clock.m_long : clock.m_short));
-        double theta = std::abs(d) / n;
+        double theta = std::abs(d) / n * clock.activity();
         Side side = d > 0 ? Side::Buy : Side::Sell;
         if (rng.uniform() < theta) place_offset_limit(s, *this, side, mu, sigma, size, cancel_rate);
         if (rng.uniform() < rho * theta) s.market(id, side, size);
@@ -198,6 +215,7 @@ struct PopulationConfig {
     double mm_quote_rate = 10.86, mm_edge = 4, mm_cancel_rate = 0.513;
     double zi_rate = 0.114, fund_sigma = 0.65;
     double beta_long = 0.3017, beta_short = 0.1273, gamma = 10;
+    double eta = 0, tau_fast = 60, tau_slow = 1800;  // volatility-driven activity; eta = 0 is Gao's model
 
     // "key=value" overrides from the command line; returns false on an unknown key.
     bool set(const std::string& kv) {
@@ -219,6 +237,9 @@ struct PopulationConfig {
         else if (k == "beta_long") beta_long = v;
         else if (k == "beta_short") beta_short = v;
         else if (k == "gamma") gamma = v;
+        else if (k == "eta") eta = v;
+        else if (k == "tau_fast") tau_fast = v;
+        else if (k == "tau_slow") tau_slow = v;
         else return false;
         return true;
     }
@@ -227,7 +248,14 @@ struct PopulationConfig {
 inline MarketClock& add_population(Sim& s, const PopulationConfig& c = {}) {
     auto& clock = s.add<MarketClock>();
     clock.sigma = c.fund_sigma;
-    for (int i = 0; i < c.n_zi; ++i) s.add<ZIAgent>().rate = c.zi_rate;
+    clock.eta = c.eta;
+    clock.tau_fast = c.tau_fast;
+    clock.tau_slow = c.tau_slow;
+    for (int i = 0; i < c.n_zi; ++i) {
+        auto& z = s.add<ZIAgent>();
+        z.rate = c.zi_rate;
+        z.clock = &clock;
+    }
     for (int i = 0; i < c.n_ft; ++i) s.add<Fundamentalist>(clock).n = c.n_ft;
     for (int i = 0; i < c.n_lmt + c.n_smt; ++i) {
         bool lt = i < c.n_lmt;

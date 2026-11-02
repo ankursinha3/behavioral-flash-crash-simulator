@@ -30,9 +30,10 @@ TARGETS = {
 
 # parameter: (low, high), sampled log-uniformly
 SPACE = {
-    "mm_quote_rate": (0.3, 11), "mm_cancel_rate": (0.3, 5), "mm_edge": (2, 15), "mm_inv_limit": (1000, 10000),
+    "mm_quote_rate": (0.3, 11), "mm_cancel_rate": (0.3, 5), "mm_edge": (2, 25), "mm_inv_limit": (1500, 10000),
     "gamma": (3, 300), "beta_long": (0.05, 2), "beta_short": (0.05, 1),
-    "zi_rate": (0.05, 0.5), "fund_sigma": (0.3, 1.5),
+    "zi_rate": (0.05, 0.6), "fund_sigma": (0.2, 1.5),
+    "eta": (0.3, 4), "tau_fast": (10, 600),  # volatility-driven activity
 }
 
 

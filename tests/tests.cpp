@@ -96,6 +96,23 @@ int main() {
         CHECK(f1.front() != f1.back());
     }
 
+    // Volatility-driven activity is wired in: eta > 0 changes the run; eta = 0 leaves Gao's model untouched.
+    {
+        auto run_eta = [](double eta, const char* path) {
+            {
+                Sim s(9, 10 * 60 * SEC, path);
+                PopulationConfig c;
+                c.eta = eta;
+                add_population(s, c);
+                s.run();
+            }
+            return slurp(path);
+        };
+        auto base = run(9, 10, "test_e0.bin");
+        CHECK(run_eta(0, "test_e1.bin") == base);
+        CHECK(run_eta(2, "test_e2.bin") != base);
+    }
+
     std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures != 0;
 }
