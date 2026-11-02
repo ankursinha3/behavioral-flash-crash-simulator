@@ -2,7 +2,35 @@
 
 Do psychologically realistic market makers and loss-averse traders change the frequency and shape of flash crashes in a high-fidelity limit order book? This repo is the C++ simulator for that research project.
 
-## Status: Phase 5 done (psychological market maker)
+## Status: Phase 6 ready to run (sweeps)
+
+### Phase 6: experiment setup
+
+**Market-structure fix: price protection.** Stressed market makers (both types) unload with immediate-or-cancel orders no worse than 1% below the mid at the moment unloading began (`unload_band`). Without it, forced sales swept an empty book: one day crashed 37% and another 15%. A band around the *current* mid never binds, because in an empty book the mid follows the falling last trade.
+
+**Shock: Sell Algorithm** (`shock=1`, after Gao's institutional trader). From 14:30 it sells `shock_r` × the previous minute's volume every 12 s, up to 100,000 units. Shock strength is a factor: at Gao's 9% the market absorbs it.
+
+**Background: spiking traders** (D7 pilot, `n_spike=2 spike_size=100`, Gao Appendix D) are in `configs/baseline.args`. Without them the control condition had 0.16 flash crashes per day; with them, 0.71. Larger spikes broke the stylized-facts gate (0 of 20 days at 500). With spikes the gate passes on 16 of 20 days.
+
+**Crash detector** (`analysis/crashes.py`, self-test: `--selftest`):
+
+- **Definition A** (decides the hypotheses): drawdown or run-up from the 10-minute trailing extreme larger than k × σ_ref, where σ_ref = 0.118% is the robust SD of 10-minute returns over 100 control pilot days (`configs/sigma_ref.txt`). Every event is recorded with depth, speed, half-recovery time, recovery fraction after 10 minutes, maximum spread and minimum depth. `flash` = recovers half the move within 10 minutes. Unrecovered (L-shaped) moves are kept for H2.
+- **Definition B** (secondary): Johnson's ≥10 ticks, >0.8%, ≤1.5 s. It essentially never fires in this market (0 per day in the control).
+
+**Sweep** (`analysis/sweep.py`): 24 configurations, the same seeds (10001+) in every configuration, resumable.
+
+| Factor | Levels |
+|---|---|
+| Market maker type | mechanical, psychological |
+| Loss-averse share | 0, 10, 25, 50% |
+| Shock | none, 25%, 100% of volume |
+
+```bash
+python3 analysis/sweep.py run main 500     # 12,000 days; rerun the same command to resume
+python3 analysis/sweep.py collate main     # results/main/days.csv, events_A.csv, events_B.csv
+```
+
+## Phase 5: psychological market maker
 
 ### Phase 5: psychological market maker
 

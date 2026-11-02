@@ -1,0 +1,1 @@
+0.0011834174  # robust SD of 10-minute log returns, control condition, 100 pilot days

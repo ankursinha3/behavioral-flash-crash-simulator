@@ -191,6 +191,7 @@ class Sim {
     Time now_ = 0, end_;
     Price last_trade_;
     uint64_t trades_ = 0;
+    Qty volume_ = 0;  // cumulative traded quantity
 
     void push(Time t, uint8_t kind, uint64_t target, uint64_t gen = 0) { q_.push({t, seq_++, kind, target, gen}); }
 
@@ -199,6 +200,7 @@ class Sim {
             log.write(now_, Ev::Trade, tr.aggressor, tr.buyer, tr.seller, tr.price, tr.qty);
             last_trade_ = tr.price;
             ++trades_;
+            volume_ += tr.qty;
             agents_[tr.buyer]->on_fill(*this, Side::Buy, tr.price, tr.qty);
             agents_[tr.seller]->on_fill(*this, Side::Sell, tr.price, tr.qty);
         }
@@ -229,6 +231,7 @@ public:
     const std::vector<std::unique_ptr<Agent>>& agents() const { return agents_; }
     Price last_trade() const { return last_trade_; }
     uint64_t trade_count() const { return trades_; }
+    Qty volume() const { return volume_; }
     double mid() const {
         auto b = book.best_bid(), a = book.best_ask();
         return (b && a) ? (*b + *a) / 2.0 : double(last_trade_);
@@ -246,9 +249,11 @@ public:
         return id;
     }
 
-    void market(uint32_t agent, Side side, Qty qty) {
+    // Immediate-or-cancel; `worst` caps the price it may trade at (default: no cap, a true market order).
+    void market(uint32_t agent, Side side, Qty qty, std::optional<Price> worst = std::nullopt) {
         uint64_t id = next_order_++;
-        Price px = side == Side::Buy ? std::numeric_limits<Price>::max() : std::numeric_limits<Price>::min();
+        Price px = worst ? *worst
+                         : side == Side::Buy ? std::numeric_limits<Price>::max() : std::numeric_limits<Price>::min();
         if (log.full) log.write(now_, Ev::Market, side, agent, id, 0, qty);
         settle(book.submit({id, agent, side, px, qty}, false));  // unfilled remainder is dropped
     }

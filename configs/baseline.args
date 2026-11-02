@@ -1,1 +1,1 @@
-mm_quote_rate=1.635 mm_cancel_rate=0.7428 mm_edge=19.26 mm_inv_limit=5559 gamma=18.93 beta_long=0.3331 beta_short=0.6351 zi_rate=0.1416 fund_sigma=0.5357 eta=1.404 tau_fast=60.22
+mm_quote_rate=1.635 mm_cancel_rate=0.7428 mm_edge=19.26 mm_inv_limit=5559 gamma=18.93 beta_long=0.3331 beta_short=0.6351 zi_rate=0.1416 fund_sigma=0.5357 eta=1.404 tau_fast=60.22 n_spike=2 spike_size=100

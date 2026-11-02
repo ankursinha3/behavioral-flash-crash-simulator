@@ -104,6 +104,12 @@ struct MechanicalMM : Agent {
     Qty inv_limit = 5000, inv_safe = 101, size = 100;
     Time rest = 1200 * SEC;            // Gao: 12,000 steps = 20 min
     Time unload_interval = SEC / 10;   // one Gao step
+    // Price protection (decided with Ankur, 3 Nov): unload orders trade no worse than this fraction from the
+    // mid at the moment unloading began (arrival price), like a real execution algorithm's price band.
+    // A band around the current mid never binds: in an empty book the mid follows the falling last trade.
+    // 0 = unprotected market orders (Gao's original).
+    double unload_band = 0.01;
+    double arrival_mid = 0;
 
     State state = Normal;
     Qty inventory = 0;
@@ -144,6 +150,7 @@ struct MechanicalMM : Agent {
         state = next;
         s.log.write(s.now(), Ev::MMState, Side::Buy, id, uint64_t(reason), next, inventory);
         if (next == Stressed) {
+            arrival_mid = s.mid();
             for (uint64_t o : orders) s.cancel(o);
             orders.clear();
         }
@@ -179,8 +186,15 @@ struct MechanicalMM : Agent {
             }
             Side side = inventory > 0 ? Side::Sell : Side::Buy;
             bool can_hit = side == Side::Sell ? s.book.best_bid().has_value() : s.book.best_ask().has_value();
-            if (can_hit) s.market(id, side, std::min(size, std::abs(inventory) - inv_safe));
-            s.wakeup(id, s.now() + unload_interval);  // empty book: wait and retry
+            if (can_hit) {
+                std::optional<Price> worst;
+                if (unload_band > 0) {
+                    double m = arrival_mid * (side == Side::Sell ? 1 - unload_band : 1 + unload_band);
+                    worst = side == Side::Sell ? Price(std::ceil(m)) : Price(std::floor(m));
+                }
+                s.market(id, side, std::min(size, std::abs(inventory) - inv_safe), worst);
+            }
+            s.wakeup(id, s.now() + unload_interval);  // empty or out-of-band book: wait and retry
             return;
         }
         case Suspended:
@@ -334,6 +348,51 @@ struct PositionTrader : Agent {
     }
 };
 
+// Spiking trader (Gao et al. Appendix D; decision D7): background price shocks. Activates at rate
+// spike_rate per second (Gao: 0.005 per 100 ms step), then sends n_orders market orders of `size` in one
+// random direction, one per 100 ms.
+struct SpikingTrader : Agent {
+    double spike_rate = 0.0501;
+    int n_orders = 4, left = 0;
+    Qty size = 100;
+    Side side = Side::Buy;
+
+    void start(Sim& s) override { s.wakeup(id, s.now() + rng.exp_ns(spike_rate)); }
+
+    void on_wakeup(Sim& s) override {
+        if (left == 0) { left = n_orders; side = rng.coin() ? Side::Buy : Side::Sell; }
+        s.market(id, side, size);
+        s.wakeup(id, --left > 0 ? s.now() + SEC / 10 : s.now() + rng.exp_ns(spike_rate));
+    }
+};
+
+// Sell Algorithm (Gao's institutional trader, after the 6 May 2010 sell program): from `start`, every
+// `interval` it sends a market sell of r x the previous minute's traded volume x interval / 60 s,
+// ignoring price and time, until it has sold Q. Shock strength is swept through r (decided with Ankur,
+// 3 Nov): 0.25 (a 2010-like program) and 1.0 (strong enough to fill mechanical MMs' inventory).
+// Q = 100,000 for both levels, so they differ only in rate; at 9% (Gao's value) the market absorbs it.
+struct SellAlgorithm : Agent {
+    Time start_at = 5 * 3600 * SEC, interval = 12 * SEC;  // 14:30 in a 9:30 session (Gao)
+    double r = 0.09;                                       // Gao / SEC-CFTC: 9% of volume
+    Qty Q = 100000, sold = 0;
+    std::deque<std::pair<Time, Qty>> vol_hist;             // (time, cumulative market volume)
+
+    void start(Sim& s) override { s.wakeup(id, start_at - 60 * SEC); }  // one minute early to measure volume
+
+    void on_wakeup(Sim& s) override {
+        vol_hist.emplace_back(s.now(), s.volume());
+        while (vol_hist.front().first < s.now() - 60 * SEC) vol_hist.pop_front();
+        if (s.now() >= start_at && sold < Q) {
+            double last_minute = double(s.volume() - vol_hist.front().second);
+            Qty q = std::min(Q - sold, std::max<Qty>(100, Qty(r * last_minute * double(interval) / (60.0 * SEC))));
+            s.market(id, Side::Sell, q);
+        }
+        if (sold < Q) s.wakeup(id, s.now() + interval);
+    }
+
+    void on_fill(Sim&, Side, Price, Qty q) override { sold += q; }
+};
+
 // Baseline population with Gao et al. counts. The clock is always agent 0, so the fundamental path
 // depends only on the seed; add new agent types after these so existing agents keep their ids and random streams.
 struct PopulationConfig {
@@ -353,6 +412,12 @@ struct PopulationConfig {
     int mm_type = 0;
     double L_pain = 575, R_pain = 163, mm_tau = 60, cap_mult = 2;
     double pain_spread = 0.3;  // each PsychMM's thresholds = median * exp(pain_spread * z); 0 = identical
+    double unload_band = 0.01;  // both MM types: unload no worse than 1% from arrival mid; 0 = unprotected
+    // Phase 6: background spiking traders (D7) and shock = 1 adds the Sell Algorithm
+    int n_spike = 0, spike_orders = 4;
+    double spike_size = 100;
+    int shock = 0;
+    double shock_Q = 100000, shock_r = 0.25;
 
     // "key=value" overrides from the command line; returns false on an unknown key.
     bool set(const std::string& kv) {
@@ -390,6 +455,13 @@ struct PopulationConfig {
         else if (k == "mm_tau") mm_tau = v;
         else if (k == "cap_mult") cap_mult = v;
         else if (k == "pain_spread") pain_spread = v;
+        else if (k == "unload_band") unload_band = v;
+        else if (k == "shock") shock = int(v);
+        else if (k == "n_spike") n_spike = int(v);
+        else if (k == "spike_orders") spike_orders = int(v);
+        else if (k == "spike_size") spike_size = v;
+        else if (k == "shock_Q") shock_Q = v;
+        else if (k == "shock_r") shock_r = v;
         else return false;
         return true;
     }
@@ -434,6 +506,7 @@ inline MarketClock& add_population(Sim& s, const PopulationConfig& c = {}) {
         mm.quote_rate = c.mm_quote_rate;
         mm.edge_max = c.mm_edge;
         mm.cancel_rate = c.mm_cancel_rate;
+        mm.unload_band = c.unload_band;
     }
     int n_la = int(std::lround(c.la_share * c.n_pos));
     for (int i = 0; i < c.n_pos; ++i) {
@@ -442,6 +515,16 @@ inline MarketClock& add_population(Sim& s, const PopulationConfig& c = {}) {
         p.review_rate = c.pos_review_rate;
         p.p_exit = p.loss_averse ? c.la_p_exit : c.neutral_p_exit;
         p.k = c.la_k;
+    }
+    for (int i = 0; i < c.n_spike; ++i) {  // after the baseline agents, so their ids and streams don't change
+        auto& sp = s.add<SpikingTrader>();
+        sp.n_orders = c.spike_orders;
+        sp.size = Qty(c.spike_size);
+    }
+    if (c.shock == 1) {  // added last, so every other agent keeps its id and random stream
+        auto& sa = s.add<SellAlgorithm>();
+        sa.Q = Qty(c.shock_Q);
+        sa.r = c.shock_r;
     }
     return clock;
 }

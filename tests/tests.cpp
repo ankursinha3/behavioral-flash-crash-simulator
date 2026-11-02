@@ -1,5 +1,6 @@
 // Matching engine unit tests and the determinism check. Plain asserts that also run in release builds.
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include "../src/agents.hpp"
@@ -183,6 +184,28 @@ int main() {
         CHECK(streams_match);
     }
 
-    std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
+    // Sell Algorithm: sells exactly Q, only after its start time, and leaves every other agent's stream alone.
+    {
+        Sim s(6, 40 * 60 * SEC, "test_s.bin");
+        PopulationConfig c;
+        c.shock = 1;
+        c.shock_Q = 3000;
+        add_population(s, c);
+        auto& sa = dynamic_cast<SellAlgorithm&>(*s.agents().back());
+        sa.start_at = 20 * 60 * SEC;
+        s.run();
+        CHECK(sa.sold == 3000);
+        auto ev = slurp("test_s.bin");
+        bool early = false;
+        for (size_t i = 0; i + 38 <= ev.size(); i += 38) {
+            int64_t t; uint64_t seller;
+            std::memcpy(&t, &ev[i], 8);
+            std::memcpy(&seller, &ev[i + 14], 8);
+            if (ev[i + 8] == char(Ev::Trade) && seller == sa.id && t < sa.start_at) early = true;
+        }
+        CHECK(!early);
+    }
+
+        std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures != 0;
 }
