@@ -13,7 +13,30 @@ Phase 3 added:
 - `key=value` parameter overrides on the command line (see `PopulationConfig::set` in `src/agents.hpp`)
 - `analysis/stylized_facts.py`: the Phase 3 gate
 
-Calibration is not finished. With Gao's parameters the market makers pin the price, so 90% of 1-second returns are zero. The best candidate so far is `mm_quote_rate=1 mm_cancel_rate=2 gamma=30 beta_long=0.6`. It gives realistic tails and 1-second volatility clustering, but no clustering at 30 seconds or more.
+### Calibration status
+
+`analysis/calibrate.py` does a random search plus local refinement over 9 parameters. Each parameter set is scored by its distance to provisional 1-second stylized-fact targets, plus a constraint that market makers quote at least about 95% of the time. Without that constraint, the search passes the gate by keeping market makers suspended 89% of the day, which defeats the purpose of the study.
+
+Best constrained set so far:
+
+```
+mm_quote_rate=2.648 mm_cancel_rate=0.6278 mm_edge=14.33 mm_inv_limit=3364 gamma=76.03
+beta_long=0.2649 beta_short=0.08552 zi_rate=0.283 fund_sigma=0.3232
+```
+
+Median results on 20 fresh full-day seeds:
+
+| Metric | Value | Target |
+|---|---|---|
+| Hill tail index | 3.3 | about 3 |
+| Excess kurtosis | 9.4 | positive |
+| Return autocorrelation, lags 30–90 | about 0 | about 0 |
+| Squared-return autocorrelation, lag 1 | 0.14 | positive |
+| Squared-return autocorrelation, lag 30 | 0.012 | above the 0.013 noise band |
+| Market maker quoting share | 90% | at least 80% |
+| Daily volatility | 0.47% | about 1% |
+
+Gate pass rate: 9 of 20 days. Volatility clustering at 30 seconds is borderline, and volatility is low. `mm_edge` sits at the top of its search range.
 
 Phase 2 (simulation core) done:
 

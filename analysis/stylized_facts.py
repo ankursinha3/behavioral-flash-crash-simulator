@@ -7,6 +7,8 @@ Gate (from the research plan):
   1. Fat tails: excess kurtosis of returns > 0, Hill tail index finite and small (real markets: roughly 2-5).
   2. No linear predictability: |ACF of returns| at lags 30/60/90 inside the 95% noise band.
   3. Volatility clustering: ACF of squared returns positive at lag 1 and still positive at lag 30.
+  4. Market makers are actually present: quoting at least 80% of the time (otherwise the baseline
+     only "passes" because liquidity provision has switched itself off).
 """
 import sys
 import numpy as np
@@ -30,7 +32,18 @@ def hill_tail_index(x, frac=0.05):
     return float(1.0 / np.mean(np.log(a[:k] / a[k])))
 
 
-def analyse(path):
+def mm_quoting_share(ev, n_mm, session_ns):
+    """Share of market-maker time spent in the NORMAL (quoting) state."""
+    mm = ev[ev["type"] == MMSTATE]
+    away = 0
+    for a in np.unique(mm["agent"]):
+        e = mm[mm["agent"] == a]
+        t = np.r_[e["t"], session_ns]
+        away += sum(t[i + 1] - t[i] for i in range(len(e)) if e["price"][i] != 0)
+    return 1.0 - away / (n_mm * session_ns)
+
+
+def analyse(path, n_mm=20):
     ev = np.fromfile(path, dtype=DT)
     snap = ev[ev["type"] == SNAPSHOT]
     both = (snap["price"] != NONE) & (snap["qty"] != NONE)
@@ -51,6 +64,7 @@ def analyse(path):
     out = {
         "trades": int((ev["type"] == TRADE).sum()),
         "mm_state_changes": int((ev["type"] == MMSTATE).sum()),
+        "mm_quoting_share": float(mm_quoting_share(ev, n_mm, int(snap["t"][-1]))),
         "price_min": np.nanmin(m) / 100, "price_max": np.nanmax(m) / 100,
         "daily_vol_%": float(r.std() * np.sqrt(len(r)) * 100),
         "mean_|mid-fund|_ticks": float(np.nanmean(np.abs(m - fund))),
@@ -65,6 +79,7 @@ def analyse(path):
     out["gate_fat_tails"] = k > 0
     out["gate_no_linear_acf"] = all(abs(out[f"acf_r_{l}"]) < band for l in (30, 60, 90))
     out["gate_vol_clustering"] = out["acf_r2_lag1"] > band and out["acf_r2_30"] > band
+    out["gate_mm_present"] = out["mm_quoting_share"] >= 0.8
     return out
 
 
