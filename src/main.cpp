@@ -24,4 +24,17 @@ int main(int argc, char** argv) {
     std::printf("seed=%llu hours=%.2f trades=%llu last=%.2f wall=%.2fs log=%s\n",
                 (unsigned long long)seed, hours, (unsigned long long)s.trade_count(),
                 s.last_trade() / 100.0, secs, out.c_str());
+
+    // Position traders by type: Odean's PGR / PLR (disposition effect) and mean holding time.
+    for (bool la : {true, false}) {
+        double rg = 0, pg = 0, rl = 0, pl = 0, ex = 0, held = 0;
+        for (auto& a : s.agents())
+            if (auto* p = dynamic_cast<const PositionTrader*>(a.get()); p && p->loss_averse == la) {
+                rg += p->realized_gain; pg += p->paper_gain; rl += p->realized_loss; pl += p->paper_loss;
+                ex += p->exits; held += double(p->held) / SEC;
+            }
+        if (ex > 0)
+            std::printf("%s traders: PGR=%.3f PLR=%.3f mean_hold=%.1fs exits=%.0f\n", la ? "loss-averse" : "neutral",
+                        rg / (rg + pg), rl / (rl + pl), held / ex, ex);
+    }
 }

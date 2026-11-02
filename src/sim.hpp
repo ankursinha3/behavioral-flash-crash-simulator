@@ -225,6 +225,7 @@ public:
 
     Time now() const { return now_; }
     Time end() const { return end_; }
+    const std::vector<std::unique_ptr<Agent>>& agents() const { return agents_; }
     Price last_trade() const { return last_trade_; }
     uint64_t trade_count() const { return trades_; }
     double mid() const {

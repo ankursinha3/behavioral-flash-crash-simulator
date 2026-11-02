@@ -2,7 +2,27 @@
 
 Do psychologically realistic market makers and loss-averse traders change the frequency and shape of flash crashes in a high-fidelity limit order book? This repo is the C++ simulator for that research project.
 
-## Status: Phase 3 done (baseline passes the gate on 19 of 20 days)
+## Status: Phase 4 done (loss-averse trader)
+
+### Phase 4: loss-averse traders and their neutral twins
+
+A pool of 60 position traders (`n_pos`) is always present. Each holds one position of 100 at a time, entered at random with a market order and reviewed every 30 s on average. `la_share` sets how many of them are loss-averse; the rest are neutral twins, so only the exit rule changes between experimental conditions.
+
+- **Neutral twin:** exits with constant probability 0.098 per review.
+- **Loss-averse:** reference point = purchase price (VWAP of entry fills). Exit propensity = `0.07 * exp(4.5 * (v(g) - [v(g+d) + v(g-d)] / 2))`, comparing "sell now" with "hold one more review". Here v is the Tversky–Kahneman value function (α = 0.88, λ = 2.25), g the paper gain per unit in points, and d the expected move over one review, taken from the market clock's recent volatility.
+
+Calibration, 4 seeds on the Phase 3 baseline:
+
+| Measure | Loss-averse | Neutral | Reference |
+|---|---|---|---|
+| PGR / PLR ratio | 1.58 | 1.02 | Odean (1998): 14.8% / 9.8% = 1.51 |
+| Mean holding time | 306 s | 298 s | matched by design |
+
+Stylized-facts gate with the pool added: 19 of 20 days pass at `la_share=0`, and 20 of 20 at `la_share=0.5`.
+
+`./build/sim` prints PGR, PLR and mean holding time for each trader type after the run.
+
+## Phase 3: baseline passes the gate on 19 of 20 days
 
 ### Calibrated baseline
 

@@ -207,6 +207,67 @@ struct Momentum : Agent {
     }
 };
 
+// Position trader (Phase 4): holds one position of `size` at a time, entered at random (market order).
+// Exit is reviewed on a Poisson clock. Neutral twin: exits with constant probability p_exit per review.
+// Loss-averse (decision D2): reference point = purchase price (VWAP of entry fills); exit propensity
+// p_exit * exp(k * (v(g) - [v(g+d) + v(g-d)] / 2)), comparing "sell now" with "hold one more review",
+// where g = paper gain per unit in points, d = expected price move over one review, v = prospect value.
+// Both types draw the same random numbers per decision, so the only difference between conditions is the exit rule.
+struct PositionTrader : Agent {
+    const MarketClock& clock;
+    bool loss_averse;
+    double enter_rate = 1.0 / 300, review_rate = 1.0 / 30;  // per second
+    double p_exit = 0.1, k = 10;
+    double alpha = 0.88, lambda = 2.25;  // Tversky & Kahneman (1992)
+    Qty size = 100;
+
+    Qty position = 0;
+    double cost = 0;  // sum of entry fill price * qty, in ticks
+    Time opened = 0;
+    // Odean (1998) counts at each review: realized / paper gains and losses
+    uint64_t realized_gain = 0, paper_gain = 0, realized_loss = 0, paper_loss = 0, exits = 0;
+    Time held = 0;
+
+    PositionTrader(const MarketClock& c, bool la) : clock(c), loss_averse(la) {}
+
+    double v(double x) const { return x >= 0 ? std::pow(x, alpha) : -lambda * std::pow(-x, alpha); }
+
+    double exit_probability(double g, double d) const {
+        if (!loss_averse) return p_exit;
+        return std::min(1.0, p_exit * std::exp(k * (v(g) - 0.5 * v(g + d) - 0.5 * v(g - d))));
+    }
+
+    void start(Sim& s) override { s.wakeup(id, s.now() + rng.exp_ns(enter_rate)); }
+
+    void on_wakeup(Sim& s) override {
+        if (position == 0) {
+            s.market(id, rng.coin() ? Side::Buy : Side::Sell, size);
+            opened = s.now();
+        } else {
+            Qty q = std::abs(position);
+            double g = (s.mid() - cost / double(q)) / POINT * (position > 0 ? 1 : -1);
+            double d = std::sqrt(clock.v_fast / review_rate / 0.1);  // clock variance is per 100 ms step
+            bool sell = rng.uniform() < exit_probability(g, d);
+            if (g > 0) ++(sell ? realized_gain : paper_gain);
+            if (g < 0) ++(sell ? realized_loss : paper_loss);
+            if (sell) {
+                s.market(id, position > 0 ? Side::Sell : Side::Buy, q);
+                if (position == 0) { ++exits; held += s.now() - opened; }
+            }
+        }
+        s.wakeup(id, s.now() + rng.exp_ns(position == 0 ? enter_rate : review_rate));
+    }
+
+    void on_fill(Sim&, Side side, Price px, Qty q) override {
+        Qty signed_q = side == Side::Buy ? q : -q;
+        bool entering = position == 0 || (position > 0) == (signed_q > 0);
+        if (entering) cost += double(px) * double(q);
+        else cost *= double(std::abs(position) - q) / double(std::abs(position));  // keep VWAP of what remains
+        position += signed_q;
+        if (position == 0) cost = 0;
+    }
+};
+
 // Baseline population with Gao et al. counts. The clock is always agent 0, so the fundamental path
 // depends only on the seed; add new agent types after these so existing agents keep their ids and random streams.
 struct PopulationConfig {
@@ -216,6 +277,12 @@ struct PopulationConfig {
     double zi_rate = 0.114, fund_sigma = 0.65;
     double beta_long = 0.3017, beta_short = 0.1273, gamma = 10;
     double eta = 0, tau_fast = 60, tau_slow = 1800;  // volatility-driven activity; eta = 0 is Gao's model
+    // Phase 4: pool of position traders; la_share of them loss-averse, the rest neutral twins
+    int n_pos = 60;
+    double la_share = 0, pos_enter_rate = 1.0 / 300, pos_review_rate = 1.0 / 30;
+    // Calibrated on the Phase 3 baseline: PGR/PLR = 1.58 (Odean 1998: 14.8% / 9.8% = 1.51), and the neutral
+    // exit rate is set so both types hold positions about 300 s on average (306 s vs 298 s at 0.1).
+    double la_p_exit = 0.07, neutral_p_exit = 0.098, la_k = 4.5;
 
     // "key=value" overrides from the command line; returns false on an unknown key.
     bool set(const std::string& kv) {
@@ -240,6 +307,13 @@ struct PopulationConfig {
         else if (k == "eta") eta = v;
         else if (k == "tau_fast") tau_fast = v;
         else if (k == "tau_slow") tau_slow = v;
+        else if (k == "n_pos") n_pos = int(v);
+        else if (k == "la_share") la_share = v;
+        else if (k == "pos_enter_rate") pos_enter_rate = v;
+        else if (k == "pos_review_rate") pos_review_rate = v;
+        else if (k == "la_p_exit") la_p_exit = v;
+        else if (k == "neutral_p_exit") neutral_p_exit = v;
+        else if (k == "la_k") la_k = v;
         else return false;
         return true;
     }
@@ -270,6 +344,14 @@ inline MarketClock& add_population(Sim& s, const PopulationConfig& c = {}) {
         mm.quote_rate = c.mm_quote_rate;
         mm.edge_max = c.mm_edge;
         mm.cancel_rate = c.mm_cancel_rate;
+    }
+    int n_la = int(std::lround(c.la_share * c.n_pos));
+    for (int i = 0; i < c.n_pos; ++i) {
+        auto& p = s.add<PositionTrader>(clock, i < n_la);
+        p.enter_rate = c.pos_enter_rate;
+        p.review_rate = c.pos_review_rate;
+        p.p_exit = p.loss_averse ? c.la_p_exit : c.neutral_p_exit;
+        p.k = c.la_k;
     }
     return clock;
 }

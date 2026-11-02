@@ -113,6 +113,28 @@ int main() {
         CHECK(run_eta(2, "test_e2.bin") != base);
     }
 
+    // Disposition effect (Odean 1998): loss-averse traders realize gains more readily than losses
+    // (PGR > PLR); neutral twins treat gains and losses alike.
+    {
+        auto odean = [](double la_share, bool la) {
+            Sim s(11, 60 * 60 * SEC, "test_d.bin");
+            PopulationConfig c;
+            c.la_share = la_share;
+            add_population(s, c);
+            s.run();
+            double rg = 0, pg = 0, rl = 0, pl = 0;
+            for (auto& a : s.agents())
+                if (auto* p = dynamic_cast<const PositionTrader*>(a.get()); p && p->loss_averse == la) {
+                    rg += p->realized_gain; pg += p->paper_gain; rl += p->realized_loss; pl += p->paper_loss;
+                }
+            return std::pair(rg / (rg + pg), rl / (rl + pl));
+        };
+        auto [la_pgr, la_plr] = odean(1.0, true);
+        auto [n_pgr, n_plr] = odean(0.0, false);
+        CHECK(la_pgr > 1.2 * la_plr);
+        CHECK(n_pgr > 0.8 * n_plr && n_pgr < 1.2 * n_plr);
+    }
+
     std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures != 0;
 }
