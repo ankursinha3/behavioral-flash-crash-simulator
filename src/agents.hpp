@@ -352,6 +352,7 @@ struct PopulationConfig {
     // Phase 5: market maker type (0 mechanical, 1 psychological) and its pain thresholds
     int mm_type = 0;
     double L_pain = 575, R_pain = 163, mm_tau = 60, cap_mult = 2;
+    double pain_spread = 0.3;  // each PsychMM's thresholds = median * exp(pain_spread * z); 0 = identical
 
     // "key=value" overrides from the command line; returns false on an unknown key.
     bool set(const std::string& kv) {
@@ -388,6 +389,7 @@ struct PopulationConfig {
         else if (k == "R_pain") R_pain = v;
         else if (k == "mm_tau") mm_tau = v;
         else if (k == "cap_mult") cap_mult = v;
+        else if (k == "pain_spread") pain_spread = v;
         else return false;
         return true;
     }
@@ -416,8 +418,11 @@ inline MarketClock& add_population(Sim& s, const PopulationConfig& c = {}) {
         MechanicalMM* m;
         if (c.mm_type == 1) {
             auto& p = s.add<PsychMM>(clock);
-            p.L_pain = c.L_pain;
-            p.R_pain = c.R_pain;
+            // Draw from a separate generator derived from the MM's seed, so its trading random stream stays
+            // identical to the mechanical MM with the same id (common random numbers across mm_type).
+            Rng draw(splitmix64(Rng(p.rng).g() ^ 0x9A1F7E5Dull));
+            p.L_pain = c.L_pain * std::exp(c.pain_spread * draw.normal());
+            p.R_pain = c.R_pain * std::exp(c.pain_spread * draw.normal());
             p.tau = c.mm_tau;
             p.cap_mult = c.cap_mult;
             m = &p;

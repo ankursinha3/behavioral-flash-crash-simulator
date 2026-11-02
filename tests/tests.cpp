@@ -157,6 +157,32 @@ int main() {
         CHECK(mm.exit_reason(s) == 3);
     }
 
+    // Individual pain thresholds: they differ across psychological MMs, are reproducible, and don't
+    // touch the MM's own random stream (it matches the mechanical MM with the same id).
+    {
+        auto mms = [](int type, double spread) {
+            Sim s(4, SEC, "test_t.bin");
+            PopulationConfig c;
+            c.mm_type = type;
+            c.pain_spread = spread;
+            add_population(s, c);
+            std::vector<std::pair<double, uint64_t>> out;  // (L_pain, next random number)
+            for (auto& a : s.agents())
+                if (auto* m = dynamic_cast<MechanicalMM*>(a.get())) {
+                    auto* p = dynamic_cast<PsychMM*>(m);
+                    out.emplace_back(p ? p->L_pain : 0.0, Rng(m->rng).g());
+                }
+            return out;
+        };
+        auto a = mms(1, 0.3), b = mms(1, 0.3), m = mms(0, 0.3), same = mms(1, 0);
+        CHECK(a == b);
+        CHECK(a.front().first != a.back().first);
+        CHECK(same.front().first == 575 && same.back().first == 575);
+        bool streams_match = a.size() == m.size();
+        for (size_t i = 0; streams_match && i < a.size(); ++i) streams_match = a[i].second == m[i].second;
+        CHECK(streams_match);
+    }
+
     std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures != 0;
 }

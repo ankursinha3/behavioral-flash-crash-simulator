@@ -13,7 +13,9 @@ Select it with `mm_type=1` (0 = mechanical). It is identical to the mechanical m
 
 Every withdrawal is logged with its reason, in the `id` field of the MMState record: 1 inventory limit, 2 pain level, 3 pain rate, 4 both, 5 hard cap.
 
-**Pain thresholds** (L_pain = 575, R_pain = 163 points per lot) are the 5th percentiles of mechanical market makers' deepest intraday P&L and worst 60 s loss over 400 market-maker-days. A psychological market maker therefore capitulates on about the worst 5% of days a mechanical one experiences.
+**Individual thresholds:** each psychological market maker draws its own thresholds as median × exp(0.3 z), so they don't all panic at once (`pain_spread=0` gives identical thresholds, kept as a robustness check). The draw uses a separate generator, so each market maker's trading random stream still matches its mechanical counterpart.
+
+**Pain thresholds** (median L_pain = 575, R_pain = 163 points per lot) are the 5th percentiles of mechanical market makers' deepest intraday P&L and worst 60 s loss over 400 market-maker-days. A psychological market maker therefore capitulates on about the worst 5% of days a mechanical one experiences.
 
 **Calibration control** (`analysis/calibration_control.py`), no shock, 20 paired seeds:
 
