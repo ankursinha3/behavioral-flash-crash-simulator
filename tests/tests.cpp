@@ -135,6 +135,28 @@ int main() {
         CHECK(n_pgr > 0.8 * n_plr && n_pgr < 1.2 * n_plr);
     }
 
+    // Psychological market maker decision rule (empty book, so mid = 100.00 = 10000 ticks).
+    {
+        Sim s(1, SEC, "test_p.bin");
+        auto& clock = s.add<MarketClock>();
+        clock.v_fast = 0.01;  // d = 50 lots * sqrt(0.01 * 60 / 0.1) = 122 points per lot
+        auto& mm = s.add<PsychMM>(clock);
+        mm.inv_limit = 5000;
+        auto set = [&](Qty inv, double x) {  // inventory and target P&L (points per lot)
+            mm.inventory = inv;
+            mm.cash = x * POINT * double(mm.size) - double(inv) * 10000.0;
+            mm.pnl_hist.clear();
+        };
+        set(4000, 5);    CHECK(mm.exit_reason(s) == 0);  // below the limit: keep quoting
+        set(5000, 5);    CHECK(mm.exit_reason(s) == 1);  // profitable at the limit: unload, like mechanical
+        set(5000, -300); CHECK(mm.exit_reason(s) == 0);  // deep loss at the limit: hold (break-even effect)
+        set(10000, -300); CHECK(mm.exit_reason(s) == 5); // hard cap = 2 x limit
+        set(5000, -600); CHECK(mm.exit_reason(s) == 2);  // below -L_pain = -575: capitulate
+        set(0, 0);
+        mm.pnl_hist.emplace_back(s.now() - 30 * SEC, 200.0);  // lost 200 within 60 s, more than R_pain = 163
+        CHECK(mm.exit_reason(s) == 3);
+    }
+
     std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures != 0;
 }

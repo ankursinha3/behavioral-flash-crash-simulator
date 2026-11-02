@@ -2,7 +2,32 @@
 
 Do psychologically realistic market makers and loss-averse traders change the frequency and shape of flash crashes in a high-fidelity limit order book? This repo is the C++ simulator for that research project.
 
-## Status: Phase 4 done (loss-averse trader)
+## Status: Phase 5 done (psychological market maker)
+
+### Phase 5: psychological market maker
+
+Select it with `mm_type=1` (0 = mechanical). It is identical to the mechanical market maker except when it leaves the market:
+
+- **At the inventory limit:** it compares "unload now" with "hold one more minute" using the prospect value of its session P&L. When profitable, it unloads like the mechanical market maker. When losing, it keeps absorbing inventory to get back to even, up to a hard cap of 2 × the limit.
+- **Pain triggers (either one):** P&L below −L_pain, or a loss larger than R_pain within 60 s. The reference point is the P&L at session start, kept after suspensions.
+
+Every withdrawal is logged with its reason, in the `id` field of the MMState record: 1 inventory limit, 2 pain level, 3 pain rate, 4 both, 5 hard cap.
+
+**Pain thresholds** (L_pain = 575, R_pain = 163 points per lot) are the 5th percentiles of mechanical market makers' deepest intraday P&L and worst 60 s loss over 400 market-maker-days. A psychological market maker therefore capitulates on about the worst 5% of days a mechanical one experiences.
+
+**Calibration control** (`analysis/calibration_control.py`), no shock, 20 paired seeds:
+
+| Metric | Result |
+|---|---|
+| Median spread, top-of-book depth, quoting share, daily volatility | Within 0.3% between the two types |
+| Calm days (16 of 20) | Indistinguishable |
+| Crash days | Psychological: 3 (lows of 63.60, 77.27, plus one upward flare); mechanical: 1 (low of 85.41), which the psychological market makers rode out |
+
+This is preliminary: 20 days, and not a test of H1.
+
+A 1-second depth record (type 7: quantity at the best bid and best ask) was added to the log for this control.
+
+## Phase 4: loss-averse trader
 
 ### Phase 4: loss-averse traders and their neutral twins
 

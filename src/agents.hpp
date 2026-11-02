@@ -1,6 +1,7 @@
 // Baseline agents after Gao et al. (2024): zero-intelligence, fundamentalist, momentum, mechanical market maker.
 // Per-step probabilities from Gao's 100 ms steps are converted to Poisson rates: rate = -ln(1 - p) / 0.1 s.
 #pragma once
+#include <deque>
 #include "sim.hpp"
 
 // Gao et al. measure mispricing and returns in E-mini index points (about 0.09% of price).
@@ -34,6 +35,7 @@ struct MarketClock : Agent {
     std::vector<double> fundamental;  // ticks, one value per second
     double m_short = 0, m_long = 0;   // momentum signals in points per step
     double last_mid = 0;
+    uint64_t steps = 0;
 
     double value(Time t) const { return fundamental[std::min<size_t>(size_t(t / SEC), fundamental.size() - 1)]; }
 
@@ -63,6 +65,9 @@ struct MarketClock : Agent {
         constexpr Price none = std::numeric_limits<Price>::min();
         s.log.write(s.now(), Ev::Snapshot, Side::Buy, id, uint64_t(std::llround(value(s.now()))),
                     s.book.best_bid().value_or(none), s.book.best_ask().value_or(none));
+        if (++steps % 10 == 0)  // once a second: resting quantity at the best bid and ask
+            s.log.write(s.now(), Ev::Depth, Side::Buy, id, 0, s.book.depth_at_best(Side::Buy),
+                        s.book.depth_at_best(Side::Sell));
         s.wakeup(id, s.now() + step);
     }
 };
@@ -104,11 +109,40 @@ struct MechanicalMM : Agent {
     Qty inventory = 0;
     std::vector<uint64_t> orders;  // ids of quotes that may still be resting
 
+    // P&L in points per 100-unit lot (cash + inventory marked at mid), and its recent history.
+    // Stats feed the pain-threshold calibration: deepest intraday P&L and worst loss over pnl_window.
+    double cash = 0;  // ticks * qty
+    Time pnl_window = 60 * SEC;
+    std::deque<std::pair<Time, double>> pnl_hist;
+    double min_pnl = 0, worst_window_loss = 0;
+
+    double pnl(const Sim& s) const { return (cash + double(inventory) * s.mid()) / (POINT * double(size)); }
+
+    // Updates history; returns P&L change over the last pnl_window (negative = loss).
+    double track_pnl(const Sim& s) {
+        double p = pnl(s);
+        pnl_hist.emplace_back(s.now(), p);
+        while (pnl_hist.front().first < s.now() - pnl_window) pnl_hist.pop_front();
+        double change = p - pnl_hist.front().second;
+        min_pnl = std::min(min_pnl, p);
+        worst_window_loss = std::min(worst_window_loss, change);
+        return change;
+    }
+
+    // Why to leave NORMAL now (0 = stay). Logged in the MMState record's id field:
+    // 1 inventory limit, 2 pain level, 3 pain rate, 4 both pain triggers, 5 hard cap.
+    virtual int exit_reason(Sim& s) {
+        track_pnl(s);
+        return std::abs(inventory) >= inv_limit ? 1 : 0;
+    }
+    // Inventory at which a fill should trigger an immediate re-check instead of waiting for the next quote.
+    virtual Qty wake_threshold() const { return inv_limit; }
+
     void start(Sim& s) override { s.wakeup(id, s.now() + rng.exp_ns(quote_rate)); }
 
-    void enter(Sim& s, State next) {
+    void enter(Sim& s, State next, int reason = 0) {
         state = next;
-        s.log.write(s.now(), Ev::MMState, Side::Buy, id, 0, next, inventory);
+        s.log.write(s.now(), Ev::MMState, Side::Buy, id, uint64_t(reason), next, inventory);
         if (next == Stressed) {
             for (uint64_t o : orders) s.cancel(o);
             orders.clear();
@@ -129,8 +163,8 @@ struct MechanicalMM : Agent {
     void on_wakeup(Sim& s) override {
         switch (state) {
         case Normal:
-            if (std::abs(inventory) >= inv_limit) {
-                enter(s, Stressed);
+            if (int why = exit_reason(s)) {
+                enter(s, Stressed, why);
                 s.wakeup(id, s.now());
                 return;
             }
@@ -156,9 +190,41 @@ struct MechanicalMM : Agent {
         }
     }
 
-    void on_fill(Sim& s, Side side, Price, Qty q) override {
+    void on_fill(Sim& s, Side side, Price px, Qty q) override {
         inventory += side == Side::Buy ? q : -q;
-        if (state == Normal && std::abs(inventory) >= inv_limit) s.wakeup(id, s.now());
+        cash += (side == Side::Buy ? -1.0 : 1.0) * double(px) * double(q);
+        if (state == Normal && std::abs(inventory) >= wake_threshold()) s.wakeup(id, s.now());
+    }
+};
+
+// Psychological market maker (decision D3, Phase 5). Identical to the mechanical one except when it leaves:
+//  - At the inventory limit it compares "unload now" (lock in today's P&L x) with "hold" (a 50/50 swing of +-d
+//    over tau), using the prospect value v. Profitable: concave v, unloads like the mechanical MM.
+//    Losing: convex v, keeps absorbing to get back to even (break-even effect), up to a hard cap.
+//  - Pain triggers, either one: P&L below -L_pain, or a loss larger than R_pain over pnl_window.
+// Reference point = P&L at session start (0), kept after suspensions (decided with Ankur, 2 Nov).
+struct PsychMM : MechanicalMM {
+    const MarketClock& clock;
+    double L_pain = 575, R_pain = 163;  // points per lot: 5th percentile of mechanical MM-day drawdowns (400 MM-days)
+    double tau = 60;                  // seconds: horizon of the hold-or-unload comparison
+    double cap_mult = 2;              // hard cap = cap_mult * inv_limit
+    double alpha = 0.88, lambda = 2.25;
+
+    explicit PsychMM(const MarketClock& c) : clock(c) {}
+
+    double v(double x) const { return x >= 0 ? std::pow(x, alpha) : -lambda * std::pow(-x, alpha); }
+    Qty cap() const { return Qty(cap_mult * double(inv_limit)); }
+    Qty wake_threshold() const override { return cap(); }
+
+    int exit_reason(Sim& s) override {
+        double change = track_pnl(s), x = pnl(s);
+        bool level = x < -L_pain, rate = change < -R_pain;
+        if (level || rate) return level && rate ? 4 : level ? 2 : 3;
+        Qty inv = std::abs(inventory);
+        if (inv >= cap()) return 5;
+        if (inv < inv_limit) return 0;
+        double d = double(inv) / double(size) * std::sqrt(clock.v_fast * tau / 0.1);  // clock variance is per 100 ms
+        return 0.5 * v(x + d) + 0.5 * v(x - d) > v(x) ? 0 : 1;
     }
 };
 
@@ -283,6 +349,9 @@ struct PopulationConfig {
     // Calibrated on the Phase 3 baseline: PGR/PLR = 1.58 (Odean 1998: 14.8% / 9.8% = 1.51), and the neutral
     // exit rate is set so both types hold positions about 300 s on average (306 s vs 298 s at 0.1).
     double la_p_exit = 0.07, neutral_p_exit = 0.098, la_k = 4.5;
+    // Phase 5: market maker type (0 mechanical, 1 psychological) and its pain thresholds
+    int mm_type = 0;
+    double L_pain = 575, R_pain = 163, mm_tau = 60, cap_mult = 2;
 
     // "key=value" overrides from the command line; returns false on an unknown key.
     bool set(const std::string& kv) {
@@ -314,6 +383,11 @@ struct PopulationConfig {
         else if (k == "la_p_exit") la_p_exit = v;
         else if (k == "neutral_p_exit") neutral_p_exit = v;
         else if (k == "la_k") la_k = v;
+        else if (k == "mm_type") mm_type = int(v);
+        else if (k == "L_pain") L_pain = v;
+        else if (k == "R_pain") R_pain = v;
+        else if (k == "mm_tau") mm_tau = v;
+        else if (k == "cap_mult") cap_mult = v;
         else return false;
         return true;
     }
@@ -339,7 +413,18 @@ inline MarketClock& add_population(Sim& s, const PopulationConfig& c = {}) {
         m.gamma = c.gamma;
     }
     for (int i = 0; i < c.n_mm; ++i) {
-        auto& mm = s.add<MechanicalMM>();
+        MechanicalMM* m;
+        if (c.mm_type == 1) {
+            auto& p = s.add<PsychMM>(clock);
+            p.L_pain = c.L_pain;
+            p.R_pain = c.R_pain;
+            p.tau = c.mm_tau;
+            p.cap_mult = c.cap_mult;
+            m = &p;
+        } else {
+            m = &s.add<MechanicalMM>();
+        }
+        auto& mm = *m;
         mm.inv_limit = c.mm_inv_limit;
         mm.quote_rate = c.mm_quote_rate;
         mm.edge_max = c.mm_edge;

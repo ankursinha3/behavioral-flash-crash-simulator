@@ -135,7 +135,8 @@ public:
 // Trade records: agent = buyer, id = seller agent id, side = aggressor.
 // MMState records: price = new state (0 normal, 1 stressed, 2 suspended), qty = inventory.
 // Snapshot records (every 100 ms): price = best bid, qty = best ask (INT64_MIN when that side is empty), id = fundamental in ticks.
-enum class Ev : uint8_t { Add = 1, Market = 2, Cancel = 3, Trade = 4, MMState = 5, Snapshot = 6 };
+// Depth records (every 1 s): price = quantity at the best bid, qty = quantity at the best ask.
+enum class Ev : uint8_t { Add = 1, Market = 2, Cancel = 3, Trade = 4, MMState = 5, Snapshot = 6, Depth = 7 };
 
 class Logger {
     std::FILE* f_ = nullptr;

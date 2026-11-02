@@ -25,6 +25,12 @@ int main(int argc, char** argv) {
                 (unsigned long long)seed, hours, (unsigned long long)s.trade_count(),
                 s.last_trade() / 100.0, secs, out.c_str());
 
+    // Market makers: deepest intraday P&L and worst 60 s loss (points per lot), for pain-threshold calibration.
+    for (auto& a : s.agents())
+        if (auto* m = dynamic_cast<const MechanicalMM*>(a.get()))
+            std::printf("mm %u min_pnl=%.2f worst60=%.2f final_pnl=%.2f\n", m->id, m->min_pnl,
+                        m->worst_window_loss, m->pnl(s));
+
     // Position traders by type: Odean's PGR / PLR (disposition effect) and mean holding time.
     for (bool la : {true, false}) {
         double rg = 0, pg = 0, rl = 0, pl = 0, ex = 0, held = 0;
