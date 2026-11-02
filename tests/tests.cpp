@@ -1,0 +1,84 @@
+// Matching engine unit tests and the determinism check. Plain asserts that also run in release builds.
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include "../src/agents.hpp"
+
+static int failures = 0;
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d  %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
+
+static std::vector<char> slurp(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(f), {}};
+}
+
+static std::vector<char> run(uint64_t seed, double minutes, const std::string& path, Qty mm_limit = 5000) {
+    {
+        Sim s(seed, Time(minutes * 60 * SEC), path);
+        add_baseline_agents(s, 30, 20, mm_limit);
+        s.run();
+    }  // Logger flushes on destruction
+    return slurp(path);
+}
+
+int main() {
+    // Price-time priority: older order at the same price fills first.
+    {
+        OrderBook b;
+        b.submit({1, 10, Side::Buy, 100, 50}, true);
+        b.submit({2, 11, Side::Buy, 100, 50}, true);
+        auto t = b.submit({3, 12, Side::Sell, 100, 70}, false);
+        CHECK(t.size() == 2);
+        CHECK(t[0].buyer == 10 && t[0].qty == 50);
+        CHECK(t[1].buyer == 11 && t[1].qty == 20);
+        CHECK(b.contains(2) && !b.contains(1));
+        CHECK(b.depth_at_best(Side::Buy) == 30);
+    }
+    // Better price beats earlier time; partial fill rests the remainder.
+    {
+        OrderBook b;
+        b.submit({1, 10, Side::Sell, 102, 100}, true);
+        b.submit({2, 11, Side::Sell, 101, 100}, true);
+        auto t = b.submit({3, 12, Side::Buy, 101, 150}, true);
+        CHECK(t.size() == 1 && t[0].seller == 11 && t[0].price == 101 && t[0].qty == 100);
+        CHECK(b.best_bid() == 101 && b.best_ask() == 102);
+        CHECK(b.depth_at_best(Side::Buy) == 50);
+    }
+    // Market order sweeps levels; leftover is dropped, not rested.
+    {
+        OrderBook b;
+        b.submit({1, 10, Side::Sell, 101, 100}, true);
+        b.submit({2, 10, Side::Sell, 103, 100}, true);
+        auto t = b.submit({3, 12, Side::Buy, std::numeric_limits<Price>::max(), 250}, false);
+        CHECK(t.size() == 2 && t[1].price == 103);
+        CHECK(!b.best_ask() && !b.best_bid());
+    }
+    // Cancel removes once; the level disappears when empty.
+    {
+        OrderBook b;
+        b.submit({1, 10, Side::Buy, 99, 100}, true);
+        CHECK(b.cancel(1).has_value());
+        CHECK(!b.cancel(1).has_value());
+        CHECK(!b.best_bid());
+    }
+    // Determinism: same seed -> byte-identical log; different seed -> different log.
+    {
+        auto a = run(7, 10, "test_a.bin");
+        auto b = run(7, 10, "test_b.bin");
+        auto c = run(8, 10, "test_c.bin");
+        CHECK(!a.empty());
+        CHECK(a == b);
+        CHECK(a != c);
+    }
+    // Market maker state machine fires: with a tiny limit, some MM must leave NORMAL.
+    {
+        auto log = run(3, 30, "test_mm.bin", 300);
+        bool stressed = false;
+        for (size_t i = 0; i + 38 <= log.size(); i += 38)
+            if (log[i + 8] == char(Ev::MMState) && log[i + 22] == 1) stressed = true;  // price field low byte = state
+        CHECK(stressed);
+    }
+
+    std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
+    return failures != 0;
+}
