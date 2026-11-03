@@ -80,8 +80,8 @@ def boot_median_diff(ev, col, rng, q=0.5):
         if xa and xb:
             draws.append(np.quantile(np.concatenate(xa), q) - np.quantile(np.concatenate(xb), q))
     lo, hi = np.percentile(draws, [2.5, 97.5])
-    # floor at 1/B: a bootstrap with no draw across zero shows p < 1/B, not p = 0
-    p_boot = max(1 / B, min(1.0, 2 * min(np.mean(np.array(draws) <= 0), np.mean(np.array(draws) >= 0))))
+    # floor at 2/B: the smallest two-sided p a bootstrap of B draws can resolve (not p = 0)
+    p_boot = max(2 / B, min(1.0, 2 * min(np.mean(np.array(draws) <= 0), np.mean(np.array(draws) >= 0))))
     return {"mm1_median": float(a[col].quantile(q)), "mm0_median": float(b[col].quantile(q)), "diff": est,
             "ci": [float(lo), float(hi)], "p_boot": float(p_boot),
             "p_ks": float(stats.ks_2samp(a[col], b[col]).pvalue), "n": [int(len(a)), int(len(b))]}

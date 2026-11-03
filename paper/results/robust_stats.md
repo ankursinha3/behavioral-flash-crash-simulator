@@ -36,8 +36,8 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 
 | Shock | Estimate (psych vs mech) | 95% CI | p (bootstrap) |
 |---|---|---|---|
-| 0 | -3.99 (-4.5 vs -0.504) | [-4.93, -3.6] | 0.0005 |
-| 1 | -4.9 (-6.29 vs -1.39) | [-5.4, -3.98] | 0.0005 |
+| 0 | -3.99 (-4.5 vs -0.504) | [-4.93, -3.6] | 0.001 |
+| 1 | -4.9 (-6.29 vs -1.39) | [-5.4, -3.98] | 0.001 |
 
 
 ## Variant baucells
@@ -57,15 +57,15 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 | Test | Estimate | 95% CI | p | Holm p |
 |---|---|---|---|---|
 | H1 frequency, shock 0 | IRR 1.471 (NB) | [1.11, 1.94] | 0.00649 | 0.0649 |
-| H1 depth_%, shock 0 | -0.016 (-0.41 vs -0.394) | [-0.031, -0.008] | 0.001 | 0.011 |
+| H1 depth_%, shock 0 | -0.016 (-0.41 vs -0.394) | [-0.031, -0.008] | 0.001 | 0.013 |
 | H1 speed_s, shock 0 | -4 (578 vs 582) | [-12, 2.5] | 0.285 | 1 |
 | H2 recovery slope mm0, shock 0 | -0.025 | [-0.0898, 0.0406] | 0.459 | 1 |
 | H2 recovery slope mm1, shock 0 | +0.061 | [-0.0682, 0.191] | 0.353 | 1 |
 | H3 frequency interaction, shock 0 | IRR 1.586 | [0.722, 3.48] | 0.251 | 1 |
 | H3 recovery interaction, shock 0 | +0.086 | [-0.055, 0.227] | 0.232 | 1 |
 | H1 frequency, shock 1 | IRR 1.474 (NB) | [1.37, 1.59] | 2.74e-23 | 3.84e-22 |
-| H1 depth_%, shock 1 | -0.051 (-0.534 vs -0.483) | [-0.085, -0.0215] | 0.0005 | 0.0065 |
-| H1 speed_s, shock 1 | -38 (508 vs 546) | [-50.5, -21] | 0.0005 | 0.0065 |
+| H1 depth_%, shock 1 | -0.051 (-0.534 vs -0.483) | [-0.085, -0.0215] | 0.001 | 0.013 |
+| H1 speed_s, shock 1 | -38 (508 vs 546) | [-50.5, -21] | 0.001 | 0.013 |
 | H2 recovery slope mm0, shock 1 | +0.011 | [-0.0385, 0.0608] | 0.66 | 1 |
 | H2 recovery slope mm1, shock 1 | +0.045 | [-0.0793, 0.168] | 0.481 | 1 |
 | H3 frequency interaction, shock 1 | IRR 0.996 | [0.822, 1.21] | 0.963 | 1 |
@@ -75,8 +75,8 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 
 | Shock | Estimate (psych vs mech) | 95% CI | p (bootstrap) |
 |---|---|---|---|
-| 0 | -3.34 (-3.87 vs -0.531) | [-3.73, -3.02] | 0.0005 |
-| 1 | -4.1 (-5.28 vs -1.18) | [-4.32, -3.83] | 0.0005 |
+| 0 | -3.34 (-3.87 vs -0.531) | [-3.73, -3.02] | 0.001 |
+| 1 | -4.1 (-5.28 vs -1.18) | [-4.32, -3.83] | 0.001 |
 
 
 ## Variant eta0
@@ -103,7 +103,7 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 | H3 frequency interaction, shock 0 | IRR 0.325 | [0.0768, 1.38] | 0.128 | 1 |
 | H3 recovery interaction, shock 0 | -0.136 | [-0.306, 0.033] | 0.115 | 1 |
 | H1 frequency, shock 1 | IRR 1.152 (NB) | [1.04, 1.28] | 0.00833 | 0.108 |
-| H1 depth_%, shock 1 | -0.801 (-2.08 vs -1.28) | [-1.52, -0.295] | 0.0005 | 0.007 |
+| H1 depth_%, shock 1 | -0.801 (-2.08 vs -1.28) | [-1.52, -0.295] | 0.001 | 0.014 |
 | H1 speed_s, shock 1 | -24 (512 vs 536) | [-64.5, 17] | 0.299 | 1 |
 | H2 recovery slope mm0, shock 1 | -0.016 | [-0.0971, 0.0642] | 0.689 | 1 |
 | H2 recovery slope mm1, shock 1 | -0.115 | [-0.3, 0.0698] | 0.222 | 1 |
@@ -114,7 +114,7 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 
 | Shock | Estimate (psych vs mech) | 95% CI | p (bootstrap) |
 |---|---|---|---|
-| 0 | -2.88 (-3.62 vs -0.742) | [-3.2, -1.72] | 0.0005 |
+| 0 | -2.88 (-3.62 vs -0.742) | [-3.2, -1.72] | 0.001 |
 | 1 | -1.54 (-5.56 vs -4.03) | [-3.09, -0.533] | 0.004 |
 
 
@@ -153,8 +153,8 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 
 | Shock | Estimate (psych vs mech) | 95% CI | p (bootstrap) |
 |---|---|---|---|
-| 0 | -3.09 (-3.6 vs -0.504) | [-3.91, -2.5] | 0.0005 |
-| 1 | -3.57 (-4.84 vs -1.28) | [-4.33, -3.21] | 0.0005 |
+| 0 | -3.09 (-3.6 vs -0.504) | [-3.91, -2.5] | 0.001 |
+| 1 | -3.57 (-4.84 vs -1.28) | [-4.33, -3.21] | 0.001 |
 
 
 ## Variant k_half
@@ -192,8 +192,8 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 
 | Shock | Estimate (psych vs mech) | 95% CI | p (bootstrap) |
 |---|---|---|---|
-| 0 | -3.09 (-3.6 vs -0.504) | [-3.91, -2.5] | 0.0005 |
-| 1 | -3.57 (-4.84 vs -1.28) | [-4.33, -3.21] | 0.0005 |
+| 0 | -3.09 (-3.6 vs -0.504) | [-3.91, -2.5] | 0.001 |
+| 1 | -3.57 (-4.84 vs -1.28) | [-4.33, -3.21] | 0.001 |
 
 
 ## Variant level_only
@@ -270,8 +270,8 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 
 | Shock | Estimate (psych vs mech) | 95% CI | p (bootstrap) |
 |---|---|---|---|
-| 0 | -3.32 (-3.82 vs -0.504) | [-3.95, -2.24] | 0.0005 |
-| 1 | -4.14 (-5.41 vs -1.28) | [-4.67, -3.52] | 0.0005 |
+| 0 | -3.32 (-3.82 vs -0.504) | [-3.95, -2.24] | 0.001 |
+| 1 | -4.14 (-5.41 vs -1.28) | [-4.67, -3.52] | 0.001 |
 
 
 ## Variant rest2400
@@ -310,7 +310,7 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 | Shock | Estimate (psych vs mech) | 95% CI | p (bootstrap) |
 |---|---|---|---|
 | 0 | -3.04 (-3.62 vs -0.577) | [-3.52, -2.42] | 0.001 |
-| 1 | -3.82 (-4.95 vs -1.13) | [-4.13, -3.42] | 0.0005 |
+| 1 | -3.82 (-4.95 vs -1.13) | [-4.13, -3.42] | 0.001 |
 
 
 ## Variant rest600
@@ -330,14 +330,14 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 | Test | Estimate | 95% CI | p | Holm p |
 |---|---|---|---|---|
 | H1 frequency, shock 0 | IRR 4.625 (NB) | [2.01, 10.6] | 0.000314 | 0.00408 |
-| H1 depth_%, shock 0 | -0.0585 (-0.456 vs -0.398) | [-0.092, -0.019] | 0.0005 | 0.006 |
+| H1 depth_%, shock 0 | -0.0585 (-0.456 vs -0.398) | [-0.092, -0.019] | 0.001 | 0.012 |
 | H1 speed_s, shock 0 | -21.5 (566 vs 588) | [-36.5, -2.5] | 0.023 | 0.23 |
 | H2 recovery slope mm0, shock 0 | +0.113 | [-0.0174, 0.244] | 0.0893 | 0.714 |
 | H2 recovery slope mm1, shock 0 | +0.010 | [-0.209, 0.228] | 0.931 | 1 |
 | H3 frequency interaction, shock 0 | IRR 0.085 | [0.00938, 0.769] | 0.0283 | 0.254 |
 | H3 recovery interaction, shock 0 | -0.104 | [-0.36, 0.153] | 0.429 | 1 |
 | H1 frequency, shock 1 | IRR 1.663 (NB) | [1.37, 2.02] | 2.1e-07 | 2.94e-06 |
-| H1 depth_%, shock 1 | -0.231 (-0.738 vs -0.507) | [-0.436, -0.08] | 0.0005 | 0.006 |
+| H1 depth_%, shock 1 | -0.231 (-0.738 vs -0.507) | [-0.436, -0.08] | 0.001 | 0.012 |
 | H1 speed_s, shock 1 | -10 (533 vs 543) | [-39, 14.5] | 0.45 | 1 |
 | H2 recovery slope mm0, shock 1 | +0.006 | [-0.0997, 0.111] | 0.914 | 1 |
 | H2 recovery slope mm1, shock 1 | +0.083 | [-0.0874, 0.253] | 0.34 | 1 |
@@ -348,8 +348,8 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 
 | Shock | Estimate (psych vs mech) | 95% CI | p (bootstrap) |
 |---|---|---|---|
-| 0 | -3.38 (-3.9 vs -0.526) | [-4.32, -2.9] | 0.0005 |
-| 1 | -4.11 (-5.21 vs -1.11) | [-4.76, -3.66] | 0.0005 |
+| 0 | -3.38 (-3.9 vs -0.526) | [-4.32, -2.9] | 0.001 |
+| 1 | -4.11 (-5.21 vs -1.11) | [-4.76, -3.66] | 0.001 |
 
 
 ## Variant spread0
@@ -388,5 +388,5 @@ Exploratory, not in the Holm family (chosen after seeing the main sweep): 5th pe
 | Shock | Estimate (psych vs mech) | 95% CI | p (bootstrap) |
 |---|---|---|---|
 | 0 | -2.33 (-2.84 vs -0.504) | [-2.85, -0.0441] | 0.011 |
-| 1 | -3.73 (-5.01 vs -1.28) | [-4.35, -3.19] | 0.0005 |
+| 1 | -3.73 (-5.01 vs -1.28) | [-4.35, -3.19] | 0.001 |
 
