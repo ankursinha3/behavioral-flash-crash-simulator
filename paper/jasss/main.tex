@@ -1,0 +1,464 @@
+% JASSS submission. Built on the JASSS Article Template v0.6 (G. Bravo, 2020; Overleaf "JASSS Article Template").
+% To compile: open that template on Overleaf, replace its main.tex with this file, and upload references.bib and
+% the figures/ folder. Use pdflatex. JASSS.cls and jasss.bst come with the template.
+\documentclass{JASSS}
+
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{ifthen}
+\usepackage{geometry}
+\usepackage{authblk}
+\usepackage{natbib}
+\setcitestyle{authoryear,round,aysep={}}
+\usepackage{endnotes}
+\usepackage{url}
+
+% Anonymous review copy (set to false only to check the author block, then back to true before submitting)
+\reviewcopy{true}
+
+% Code link. For the anonymous review copy the link is withheld; for the final version use the second line.
+\newcommand{\coderepo}{[repository link withheld for anonymous review; available to the editors on request]}
+% \newcommand{\coderepo}{\url{https://github.com/ankursinha3/behavioral-flash-crash-simulator}}
+
+\title{Loss Aversion and Flash Crashes: Prospect-Theory Market Makers in an Agent-Based Limit Order Book}
+
+\author[1]{Ankur Sinha}
+\affil[1]{VIT-AP University, Amaravati, Andhra Pradesh, India}
+\email{sinhaankur43@gmail.com}
+
+\begin{abstract}
+Do market makers and traders who feel losses more than gains change flash crashes? We extend the agent-based limit order book of \citet{gao2024hft} with prospect-theory market makers, which hold losing inventory and withdraw on loss thresholds, and with loss-averse position traders calibrated to the disposition effect. Each behavioral agent replaces a mechanical twin that gives identical liquidity on calm days. Over 12,000 simulated days with common random numbers, psychological market makers made flash crashes 35--56\% more frequent at every shock level, contrary to our prediction that they would be rarer. They made the worst crashes far deeper: the 5th-percentile crash fell 3.9\% against 0.5\% without a shock, and 5.3\% against 1.2\% under a strong sell program. The cause is synchronized withdrawal when fast losses cross many market makers' pain thresholds in the same minute; removing the short-horizon loss trigger removes most of the deep tail. Loss-averse traders, up to half of the position-trader pool, did not change recovery, and the two effects did not interact. Ten robustness variants (11,200 further days) confirm the tail result.
+\end{abstract}
+
+\begin{keywords}
+Flash Crash, Agent-Based Model, Limit Order Book, Market Making, Prospect Theory, Loss Aversion
+\end{keywords}
+
+% Editorial fields: leave untouched
+% \doinum{}
+% \volume{}
+% \issue{}
+% \article{}
+% \pubyear{}
+% \received{}
+% \accepted{}
+% \published{}
+
+\begin{document}
+
+\maketitle
+\parano{}
+
+%==========================================================================================
+\section{Introduction}
+
+We ask whether market makers and traders who feel losses more than gains, as prospect theory describes, change how often flash crashes happen and what they look like. Our tool is an event-driven limit order book with heterogeneous agents, extended from \citet{gao2024hft}.
+
+On 6 May 2010 the E-mini S\&P 500 fell about 5\% in minutes and recovered most of the fall within half an hour \citep{cftcsec2010, kirilenko2017flash}. Accounts of the day stress two things: a large sell program executed as a share of volume, and liquidity providers who withdrew or turned into liquidity takers as their inventories grew.
+
+Agent-based models usually give market makers mechanical rules: quote until an inventory limit is hit, then unload and pause. Human and human-designed risk limits are rarely like that. Professional traders take more risk after morning losses \citep{coval2005biases} and hold losing positions longer than winning ones \citep{locke2005discipline}. Both patterns follow from a value function that is concave for gains, convex for losses and steeper for losses \citep{kahneman1979prospect, tversky1992advances}.
+
+We test three hypotheses:
+\begin{itemize*}
+  \item \textbf{H1.} Psychologically realistic market makers make crashes rarer, but deeper and faster when they happen, because they hold losing inventory longer and then capitulate together.
+  \item \textbf{H2.} A larger share of loss-averse traders slows recovery, giving more L-shaped crashes, because loss-averse holders sell less into falls and more into rebounds.
+  \item \textbf{H3.} The two effects interact.
+\end{itemize*}
+
+The contribution is a controlled comparison. Each market-maker type replaces the other one for one, calibrated to identical liquidity on calm days. Each loss-averse trader replaces a neutral twin with the same holding time. Every configuration runs the same random seeds, so differences come from the behavioral rules alone. Section~\ref{sec:related} reviews related work, Section~\ref{sec:model} describes the model (with a full ODD description in Appendix~\ref{app:odd}), Section~\ref{sec:calibration} its calibration, Section~\ref{sec:design} the experiment, Sections~\ref{sec:results} and~\ref{sec:robustness} the results, and Section~\ref{sec:discussion} discusses them.
+
+%==========================================================================================
+\section{Related Work}\label{sec:related}
+
+\textbf{The 2010 Flash Crash.} The joint CFTC-SEC report traces the crash to a 75,000-contract sell program executed at 9\% of volume \citep{cftcsec2010}. \citet{kirilenko2017flash} show high-frequency traders kept trading but turned from providing to taking liquidity. \citet{easley2011microstructure} link it to rising order-flow toxicity, and \citet{menkveld2019flash} to broken cross-market arbitrage.
+
+\textbf{Ultrafast extreme events.} \citet{johnson2013abrupt} catalog thousands of sub-second crashes and spikes, defined as at least 10 ticks in one direction moving more than 0.8\% within 1.5\,s. We use this as our secondary definition.
+
+\textbf{Agent-based flash-crash models.} \citet{paddrik2012abm} reproduce the E-mini crash with an agent-based order book. \citet{gao2024hft} build a high-frequency market of zero-intelligence, fundamentalist, momentum and market-maker agents and reproduce flash crashes from an institutional sell algorithm. Our model starts from theirs. In all of these, market makers follow fixed inventory rules.
+
+\textbf{Prospect theory in trading.} \citet{shefrin1985disposition} name the disposition effect, and \citet{odean1998reluctant} measures it: investors realize 14.8\% of gains but only 9.8\% of losses. \citet{barberis2009disposition} show that prospect-theory preferences do not produce it automatically, which is why we calibrate the effect directly. \citet{haigh2005myopic} find stronger myopic loss aversion in professional traders than in students. \citet{coval2005biases} find afternoon risk-taking after morning losses. \citet{baucells2011reference} show reference points mix the first and the last price, which we use as a robustness check.
+
+\textbf{Gap.} We know of no study that swaps mechanical market makers for prospect-theory ones, holding liquidity fixed, and measures the effect on crash frequency, depth and recovery.
+
+%==========================================================================================
+\section{Model}\label{sec:model}
+
+The market is one continuous-double-auction limit order book with price-time priority, simulated event by event for a 6.5-hour session. Prices are in ticks of 0.01; agents think in points of 10 ticks, as in \citet{gao2024hft}. Appendix~\ref{app:odd} gives the full model description following the ODD protocol \citep{grimm2020odd}, and Appendix~\ref{app:params} lists every parameter.
+
+\textbf{Kernel.} One priority queue orders events by (time, sequence number) on an integer nanosecond clock. Each agent has its own 64-bit Mersenne Twister, seeded from the master seed and the agent id, with hand-written distributions, so runs are byte-identical across machines. An agent added for a treatment is appended after the baseline agents, so every baseline agent keeps its id and random stream: conditions differ only in the rules that change.
+
+\textbf{Fundamental and market clock.} The fundamental value follows an Ornstein-Uhlenbeck path on a 1\,s grid, identical for a seed in every condition. Every 100\,ms a market clock updates the momentum signals and two variance estimates of 100\,ms returns, a fast EWMA (60\,s) and a slow one (1,800\,s).
+
+\textbf{Background agents.} Thirty agents of each type run in the background, following \citet{gao2024hft}. Zero-intelligence traders place random limit and market orders. Fundamentalists trade toward the fundamental every 10\,s. Long- and short-horizon momentum traders trade on EWMA trends with tanh demand. Two spiking traders occasionally send four market orders of 100 in one direction (\citealt{gao2024hft}, Appendix D). Gao et al.'s per-step probabilities $p$ become Poisson rates $-\ln(1-p)/0.1\,\mathrm{s}$. Gao et al.\ do not state units for the limit-order distance parameters ($\mu_\ell$, $\Sigma_\ell$) or the market-maker edge ($p_{edge}$). We read distances in ticks: limit orders sit $\exp(\mu_\ell + \Sigma_\ell Z)$ ticks from the mid, with their $\mu_\ell = 1.93$ and $\Sigma_\ell = 0.3$ (median about 7 ticks), and the market-maker edge is re-calibrated in ticks (Section~\ref{sec:calibration}). The rest of the baseline is calibrated under this reading, so our results do not depend on it, but our parameter values should not be compared one for one with theirs.
+
+\textbf{Volatility-driven activity (our extension).} Zero-intelligence and momentum activity is multiplied by
+\begin{equation}
+a_t = \min\!\left(5,\ \max\!\left(0.2,\ \left(\hat v^{\,fast}_t / \hat v^{\,slow}_t\right)^{\eta}\right)\right),
+\end{equation}
+where $\hat v^{\,fast}$ and $\hat v^{\,slow}$ are the two variance estimates. With Gao et al.'s agents alone, volatility clustering died within about 5\,s. The extension is motivated by self-exciting order flow, as in Hawkes-type intensities \citep{bacry2015hawkes}. It does not touch market makers, which are the treatment. $\eta = 0$ recovers Gao et al.'s model and is a robustness variant.
+
+\textbf{Mechanical market maker.} Twenty market makers quote both sides with a random edge and cancel at random. They move through three states. NORMAL: quote. STRESSED, when inventory reaches the limit: stop quoting and unload with immediate-or-cancel orders every 100\,ms. SUSPENDED: after unloading, pause 20 minutes. Unload orders are price-protected: none trades worse than 1\% from the mid when unloading began. Without protection, forced sales swept an empty book and one test day fell 37\%.
+
+\textbf{Psychological market maker.} It differs only in when it leaves; quoting and the random stream are identical. Let $v$ be the Tversky--Kahneman value function,
+\begin{equation}\label{eq:value}
+v(x) = \begin{cases} x^{\alpha} & x \ge 0 \\ -\lambda(-x)^{\alpha} & x < 0 \end{cases}, \qquad \alpha = 0.88,\ \lambda = 2.25 .
+\end{equation}
+\begin{itemize*}
+  \item At the inventory limit, it compares unloading now with holding one more minute, using its session P\&L $x$. It holds if $\tfrac12 v(x+d) + \tfrac12 v(x-d) > v(x)$, where $d$ is the expected one-minute P\&L swing of its inventory. When losing, this keeps it absorbing inventory (risk-seeking in losses), up to a hard cap of twice the limit.
+  \item It capitulates on pain: P\&L below $-L_{pain}$, or a loss above $R_{pain}$ within 60\,s. The medians, 575 and 163 points per lot, are the 5th percentiles of mechanical market makers' deepest intraday P\&L and worst 60\,s loss over 400 market-maker-days. Each market maker draws its own thresholds as median $\times \exp(0.3z)$, $z \sim N(0,1)$.
+\end{itemize*}
+Every withdrawal is logged with its reason: inventory limit, pain level, pain rate, both, or hard cap.
+
+\textbf{Position traders.} A fixed pool of 60 enters single positions of 100 at random (mean every 300\,s) and reviews them every 30\,s on average. A share of them, $s_{LA}$, is loss-averse; the rest are neutral twins. A neutral twin exits with probability 0.098 per review. A loss-averse trader exits with probability
+\begin{equation}\label{eq:exit}
+P_{exit} = \min\!\Big(1,\ 0.07 \exp\!\big(4.5\,[\,v(g) - \tfrac12 v(g+d) - \tfrac12 v(g-d)\,]\big)\Big),
+\end{equation}
+where $g$ is the paper gain per unit against the purchase price and $d$ is the expected move over one review. This yields a ratio of the proportion of gains realized to the proportion of losses realized (PGR/PLR) of 1.58, close to the 1.51 of \citet{odean1998reluctant}, at a mean holding time of 306\,s against the twins' 298\,s.
+
+\textbf{Shock: Sell Algorithm.} After Gao et al.'s institutional trader and the 2010 sell program: from 14:30, every 12\,s, it sells a share $r$ of the volume traded in the previous minute, scaled to the 12\,s interval (at least 100 units), up to 100,000 units in total. We use $r = 0.25$ and $r = 1.0$; at Gao et al.'s 9\% the market absorbed the program.
+
+%==========================================================================================
+\section{Calibration and Validation}\label{sec:calibration}
+
+The baseline reproduces the main stylized facts of 1-second returns \citep{cont2001empirical} on 19 of 20 fresh days, while market makers quote 98.8\% of the time.
+
+\textbf{Search.} A random search with local refinement tuned 11 parameters: market-maker quote rate, cancel rate, edge and inventory limit, momentum parameters, the zero-intelligence rate, fundamental volatility, $\eta$ and the fast window. The score was the distance to provisional targets, plus a constraint that market makers quote about 95\% of the time. Without that constraint the search passed by keeping market makers suspended 89\% of the day. Targets are provisional, not fitted to a specific market.
+
+\textbf{Gate.} A day passes if returns have fat tails, no linear autocorrelation at lags of 30 to 90\,s, squared-return autocorrelation above the noise band at lags 1 and 30, and market makers quote at least 80\% of the time (Table~\ref{tab:facts}). With position traders added the gate passes on 19 of 20 days at 0\% loss-averse and 20 of 20 at 50\%. With spiking traders it passes on 16 of 20.
+
+\begin{table}[!t]
+\centering
+\begin{tabular}{p{0.42\textwidth}p{0.2\textwidth}p{0.28\textwidth}}
+\toprule
+Measure (median of 20 days) & Model & Target \\
+\midrule
+Daily volatility & 0.96\% & about 1\% \\
+Hill tail index & 3.4 & about 3 \\
+Excess kurtosis & 3.2 & positive \\
+Return autocorrelation, lags 30--90\,s & about 0 & about 0 \\
+Squared-return autocorrelation, lags 1 / 30 / 90\,s & 0.12 / 0.041 / 0.039 & positive, slowly decaying \\
+Market-maker quoting share & 98.8\% & at least 80\% \\
+\bottomrule
+\end{tabular}
+\caption{Stylized facts of 1-second returns in the calibrated baseline.}
+\label{tab:facts}
+\end{table}
+
+\textbf{Calibration control.} On 20 paired no-shock days, the two market-maker types give median spread, top-of-book depth, quoting share and daily volatility within 0.3\% of each other. Calm days are indistinguishable. Any treatment effect therefore comes from behavior under stress, not from different liquidity.
+
+\textbf{Crash detector.} Definition A decides the hypotheses. A crash (or flare, upward) is a drawdown from the 10-minute trailing high larger than $k\sigma_{ref}$, where $\sigma_{ref} = 0.118\%$ is the robust standard deviation of 10-minute log returns over 100 no-shock control days, frozen before the experiment. We use $k = 3$ and report $k = 2$ and 4. Overlapping detections are merged into one episode. For each episode we record depth, speed (start to low), time to half recovery and the fraction recovered 10 minutes after the low. A \emph{flash crash} is one that recovers half its move within 10 minutes; unrecovered (L-shaped) crashes are kept for H2. Definition B is the sub-second criterion of \citet{johnson2013abrupt}, reported as secondary.
+
+\textbf{Pilot.} The control had 0.16 flash crashes per day without background spikes. With two spiking traders it had 0.71, so they join every condition. Larger spikes (500) broke the gate on 20 of 20 days.
+
+%==========================================================================================
+\section{Experimental Design and Statistics}\label{sec:design}
+
+The main experiment is a $2 \times 4 \times 3$ factorial of 24 configurations (Table~\ref{tab:design}), each run on the same 500 seeds: 12,000 simulated days. Seeds 10001--10500 are used only here (calibration used 1001 onward, the pilot 5001 onward). Because each seed gives the same fundamental path and the same background order flow in every configuration, comparisons are paired (common random numbers). All standard errors are clustered by seed.
+
+\begin{table}[!t]
+\centering
+\begin{tabular}{ll}
+\toprule
+Factor & Levels \\
+\midrule
+Market-maker type & mechanical, psychological \\
+Loss-averse share of position traders & 0, 10, 25, 50\% \\
+Sell Algorithm & none; 25\%; 100\% of volume \\
+\bottomrule
+\end{tabular}
+\caption{Factors of the main experiment.}
+\label{tab:design}
+\end{table}
+
+\textbf{H1, frequency.} Negative binomial regression of flash crashes per day on market-maker type $\times$ loss-averse share, separately for each shock level. The test is the market-maker coefficient, reported as an incidence rate ratio (IRR). Poisson is the fallback if the negative binomial fit fails.
+
+\textbf{H1, depth and speed.} Over crash episodes at 0\% loss-averse, the difference in median depth and median speed between psychological and mechanical market makers. 95\% intervals and p-values come from a bootstrap that resamples seeds (2,000 draws); a two-sample Kolmogorov--Smirnov test is reported alongside.
+
+\textbf{H2.} OLS of the fraction recovered 10 minutes after the low on loss-averse share, over crash episodes, for each market-maker type and shock level. We also report the share of L-shaped crashes (less than half recovered).
+
+\textbf{H3.} The market-maker $\times$ loss-averse interaction in both the frequency and the recovery model.
+
+\textbf{Multiple testing.} All primary tests (frequency, depth, speed, two recovery slopes and two interactions, at three shock levels) form one family with Holm's correction.
+
+\textbf{Confound check.} Loss-averse and neutral holding times are logged for every day, since a change in holding time alone would change order flow.
+
+%==========================================================================================
+\section{Results}\label{sec:results}
+
+Psychological market makers made flash crashes more frequent, not rarer, and made the worst crashes far deeper. Loss-averse traders had no detectable effect on recovery, and the two did not interact. All 12,000 days completed; numbers below are Definition A at $k = 3$.
+
+\subsection{H1: frequency is the opposite of the prediction}
+
+With psychological market makers there were 35--56\% more flash crashes at every shock level (Figure~\ref{fig:freq}, Table~\ref{tab:freq}). Rate ratios come from the model, which is linear in loss-averse share, so they differ slightly from the raw ratios of the per-day rates (1.47, 1.25, 1.47). Paired by seed, a psychological day has more flash crashes than its mechanical twin 25\% of the time and fewer 14\% of the time. The direction holds for all detection thresholds, and the effect grows with crash size: rate ratios of 1.05, 1.06 and 1.24 at $k = 2$, and 5.85, 3.39 and 1.38 at $k = 4$. H1's prediction of fewer crashes is rejected.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_frequency.pdf}
+\caption{Flash crashes per day by loss-averse share. Bands: 95\% intervals from resampling seeds; 500 days per point.}
+\label{fig:freq}
+\end{figure}
+
+\begin{table}[!t]
+\centering
+\begin{tabular}{llll}
+\toprule
+Shock & Flash crashes per day, mech.\ $\to$ psych. & Rate ratio [95\% CI] & Holm $p$ \\
+\midrule
+None & 0.20 $\to$ 0.30 & 1.56 [1.23, 1.97] & 0.004 \\
+25\% of volume & 0.34 $\to$ 0.43 & 1.35 [1.12, 1.63] & 0.027 \\
+100\% of volume & 1.07 $\to$ 1.57 & 1.45 [1.37, 1.54] & $< 0.001$ \\
+\bottomrule
+\end{tabular}
+\caption{H1, frequency: flash crashes per day at 0\% loss-averse, and the market-maker rate ratio from the negative binomial model.}
+\label{tab:freq}
+\end{table}
+
+\subsection{H1: depth and speed are supported, and concentrated in the tail}
+
+The typical crash is barely deeper with psychological market makers: the median is 0.02--0.05 percentage points deeper (Holm $p \le 0.017$ at every shock level). The tail is a different market (Figure~\ref{fig:depth}). Without a shock, about one crash in five with psychological market makers runs past 1\%; with mechanical ones, about one in a hundred (Table~\ref{tab:tail}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_depth.pdf}
+\caption{Share of crashes at least as deep as $x$, 0\% loss-averse traders, log-log axes.}
+\label{fig:depth}
+\end{figure}
+
+\begin{table}[!t]
+\centering
+\begin{tabular}{lll}
+\toprule
+Shock & 5th-percentile crash depth & 1st-percentile daily low \\
+ & mech.\ vs psych. & mech.\ vs psych. \\
+\midrule
+None & $-0.53\%$ vs $-3.87\%$ & 98.1 vs 94.8 \\
+25\% of volume & $-0.57\%$ vs $-3.53\%$ & 98.0 vs 94.7 \\
+100\% of volume & $-1.18\%$ vs $-5.28\%$ & 97.4 vs 91.1 \\
+\bottomrule
+\end{tabular}
+\caption{The tail of crash depth and of the daily low (price starts near 100).}
+\label{tab:tail}
+\end{table}
+
+The tail comparison was chosen after seeing the main results, so it is exploratory; its bootstrap 95\% intervals exclude zero by a wide margin ($[-3.73, -3.02]$, $[-3.22, -2.74]$ and $[-4.33, -3.83]$ percentage points). Under the strong shock, crashes with psychological market makers also reach their low 38\,s sooner (508\,s vs 546\,s, Holm $p = 0.01$). Sub-second events of the \citet{johnson2013abrupt} type (Definition B) are almost exclusive to psychological market makers: 0.39 per day against 0.008 under the strong shock. Figure~\ref{fig:example} shows one shocked day under both types.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/fig4_example.pdf}
+\caption{Seed 10009 with the 100\% sell program, chosen as the day with the largest difference between the two market-maker types. The order flow up to the first market-maker decision is identical.}
+\label{fig:example}
+\end{figure}
+
+\textbf{Mechanism.} Withdrawal reasons show why. Mechanical market makers leave only at the inventory limit, about 11 times per day across all 20. Psychological market makers leave at the limit less often (7--8 times), since losing ones hold on, but leave on pain 13 times per day without a shock and 30 times under the strong shock (17 on the P\&L level, 11 on the 60\,s loss rate, 1 on both). A fast fall triggers the rate threshold of many market makers within the same minute, and liquidity disappears at once. The robustness runs (Section~\ref{sec:robustness}) confirm the rate trigger drives the deep tail. Because the reference point is the session start, a market maker below its level threshold leaves again each time its suspension ends.
+
+\subsection{H2: loss-averse traders do not slow recovery}
+
+Raising the loss-averse share from 0 to 50\% did not change recovery (Figure~\ref{fig:recovery}). None of the six slopes differs from zero after correction (largest: $+0.08$ per unit share for psychological market makers under the strong shock, uncorrected $p = 0.036$, Holm $p = 0.46$). The share of L-shaped crashes (less than half recovered after 10 minutes) is set by the shock, not by loss aversion: about 80--87\% without a shock and 51\% under the strong one. Crash frequency also does not move with the loss-averse share (Figure~\ref{fig:freq}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_recovery.pdf}
+\caption{Mean fraction of the fall recovered 10 minutes after the low, over crash episodes. Bands: 95\% seed-bootstrap intervals.}
+\label{fig:recovery}
+\end{figure}
+
+\subsection{H3: no interaction}
+
+No interaction term survives correction. Frequency interactions: rate ratios 1.63 [0.75, 3.54], 1.32 [0.73, 2.41] and 1.10 [0.91, 1.32]. Recovery interactions: $+0.10$, $+0.01$ and $+0.08$, with the last at uncorrected $p = 0.07$.
+
+\subsection{Confound check}
+
+Loss-averse traders held positions 283--295\,s against 302--303\,s for neutral twins, 3--6\% shorter, slightly off the calibrated match (306\,s vs 298\,s). The gap is similar under both market-maker types and is too small to explain the null H2 result. It does not affect H1, which compares market makers at 0\% loss-averse.
+
+%==========================================================================================
+\section{Robustness}\label{sec:robustness}
+
+The deep tail survives every variant except one: removing the 60\,s loss-rate trigger. The frequency increase survives every variant under the strong shock, but without a shock it depends on the pain design. Each variant changes one assumption on the eight corner cells (market-maker type $\times$ 0 or 50\% loss-averse $\times$ no shock or 100\% shock), 100 seeds each (Figure~\ref{fig:robust}, Table~\ref{tab:robust}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{figures/fig5_robustness.pdf}
+\caption{Rate ratio of flash crashes (psychological / mechanical) at 0\% loss-averse, with 95\% intervals, across variants that change the market makers. Loss-aversion variants cannot change this comparison and are left out.}
+\label{fig:robust}
+\end{figure}
+
+\begin{table}[!t]
+\centering
+\begin{tabular}{lll}
+\toprule
+Variant & Change & 5th-pct.\ depth difference (pp) \\
+ & & no shock / strong shock \\
+\midrule
+Main (500 seeds) & -- & $-3.34$ / $-4.10$ \\
+eta0 & no volatility-driven activity & $-2.88$ / $-1.54$ \\
+spread0 & identical pain thresholds & $-2.33$ / $-3.73$ \\
+level\_only & P\&L-level trigger only & $\mathbf{-0.36}$ / $\mathbf{-1.29}$ \\
+rate\_only & 60\,s loss-rate trigger only & $-3.32$ / $-4.14$ \\
+rest600 & 10-minute suspension & $-3.38$ / $-4.11$ \\
+rest2400 & 40-minute suspension & $-3.04$ / $-3.82$ \\
+band2 & 2\% price protection & $-3.99$ / $-4.90$ \\
+\bottomrule
+\end{tabular}
+\caption{Robustness of the deep tail: psychological minus mechanical 5th-percentile crash depth.}
+\label{tab:robust}
+\end{table}
+
+Three findings stand out.
+\begin{itemize*}
+  \item \textbf{The rate trigger makes the tail.} With only the level trigger, the deep tail mostly disappears; with only the rate trigger, it is unchanged. Synchronized capitulation on fast losses, not slow drawdowns, produces the deep crashes.
+  \item \textbf{The no-shock frequency increase is fragile.} It vanishes with identical thresholds (rate ratio 1.00 [0.54, 1.86]) or with the rate trigger alone (0.94 [0.51, 1.74]). Under the strong shock every variant gives a ratio above 1, though the level-only interval includes 1 (1.28 [0.96, 1.70]).
+  \item \textbf{The original activity of Gao et al.\ ($\eta = 0$) shrinks the strong-shock effects} (rate ratio 1.15, tail $-1.54$ pp) but does not reverse them.
+\end{itemize*}
+
+\textbf{Loss-aversion variants (H2).} Halving or doubling the loss-averse exit sensitivity (equivalent to rescaling prospect-value units) and the reference point of \citet{baucells2011reference} (average of purchase and last price) give no significantly negative recovery slope, so H2 stays unsupported. Under the Baucells reference point the first 100 seeds showed a positive recovery interaction without a shock ($+0.56$, uncorrected $p < 0.01$). A confirmatory run on 400 new seeds (10101--10500) did not replicate it: $-0.05$ $[-0.19, 0.10]$, $p = 0.52$ without a shock and $-0.03$ $[-0.18, 0.13]$, $p = 0.75$ under the strong shock. We treat the first result as a false positive from many uncorrected robustness tests.
+
+%==========================================================================================
+\section{Discussion and Limitations}\label{sec:discussion}
+
+The intuition behind H1 was that market makers who hold losing inventory absorb small shocks and so prevent crashes. They do absorb them, but holding builds larger inventories and losses, and when pain finally arrives it arrives for many of them in the same minute. The market trades frequent small inventory dumps for occasional collective withdrawals. Crashes become slightly more common and much deeper, the pattern of 6 May 2010, when liquidity providers turned into liquidity takers as their positions grew \citep{kirilenko2017flash}.
+
+For regulators and venue designers, this points at the trigger, not the bias. In our runs a short-horizon loss-rate limit causes the synchronized exits. With identical thresholds the no-shock frequency effect disappears, but the deep tail does not. Wider price protection (2\%) makes the tail slightly worse, not better.
+
+Loss-averse position traders change nothing measurable at the shares we tried. A plausible reason is scale: 60 traders with one lot each are small against market makers holding thousands of units. The disposition effect slows their exits from losers, but the volume involved cannot move a crash.
+
+The study has limitations.
+\begin{itemize*}
+  \item One stylized market, calibrated to provisional stylized-fact targets, not to a specific exchange.
+  \item The volatility-driven activity term is our addition to \citet{gao2024hft}. Without it ($\eta = 0$) the strong-shock effects shrink by about two thirds.
+  \item Pain thresholds are set from the mechanical market makers' own tail (5th percentile). Other calibrations are possible; the threshold variants show the results depend on the rate trigger.
+  \item The 5th-percentile depth comparison was not pre-specified; treat it as exploratory, though its intervals are far from zero.
+  \item Robustness variants use 100 seeds, so their intervals are about twice as wide as the main sweep's.
+  \item Position traders are a small share of volume, so H2 tests a weak dose. A larger loss-averse population is the natural next experiment.
+  \item \citet{gao2024hft} give no units for $p_{edge}$, $\mu_\ell$ and $\Sigma_\ell$. We read them in ticks (Section~\ref{sec:model}), so parameter values are not directly comparable with theirs.
+\end{itemize*}
+
+%==========================================================================================
+\section*{Model Documentation}
+
+The simulator is written in C++20, with analysis in Python 3, and is released under the MIT license at \coderepo. The repository contains the source, unit tests, the frozen calibration (baseline parameters and $\sigma_{ref}$), the per-day results of every run, and a reproduction guide listing every command. The simulator is deterministic: the main sweep was split between a Linux machine and a Mac, and a day re-simulated on the other machine gave identical results. Tests cover the matching rules, determinism, the market-maker state machines, the disposition-effect calibration, the Sell Algorithm and the robustness switches; the crash detector and the statistics script each have a self-test. Table~\ref{tab:runs} lists the seeds of every run.
+
+\begin{table}[!t]
+\centering
+\begin{tabular}{lll}
+\toprule
+Run & Seeds & Simulated days \\
+\midrule
+Calibration & 1001 onward & -- \\
+Pilot and $\sigma_{ref}$ & 5001--5100 & 100 \\
+Main sweep & 10001--10500 & 12,000 \\
+Robustness & 10001--10100 (Baucells: 10001--10500) & 11,200 \\
+\bottomrule
+\end{tabular}
+\caption{Seeds and sizes of all runs.}
+\label{tab:runs}
+\end{table}
+
+\section*{Acknowledgements}
+
+% Add advisor, reviewers or funding here. The anonymous review copy should not name people who would identify the author.
+
+%==========================================================================================
+\appendix
+
+\section{ODD Description}\label{app:odd}
+
+This appendix follows the ODD protocol \citep{grimm2020odd}.
+
+\subsection{Purpose and patterns}
+
+The model asks whether prospect-theory market makers and loss-averse traders change the frequency, depth, speed and recovery of flash crashes in a limit order book. It is a theory-testing model, not a forecast of any specific market. It is judged by its ability to reproduce four patterns of 1-second returns at the same time: fat tails, no linear autocorrelation beyond a few seconds, slowly decaying volatility clustering, and market makers present most of the day (Table~\ref{tab:facts}).
+
+\subsection{Entities, state variables and scales}
+
+\begin{itemize*}
+  \item \textbf{Order book}: resting limit orders (price, quantity, owner, time), matched by price-time priority. Price unit: one tick = 0.01; the fundamental starts at 100.00.
+  \item \textbf{Market clock} (one): the fundamental value path, two momentum signals (EWMA of 100\,ms mid changes, decays 0.9 and 0.001), fast and slow variance estimates, and the activity multiplier $a_t$.
+  \item \textbf{Zero-intelligence traders} (30), \textbf{fundamentalists} (30), \textbf{long- and short-horizon momentum traders} (30 each): no state beyond their random stream and resting orders.
+  \item \textbf{Market makers} (20, all mechanical or all psychological): state (NORMAL, STRESSED, SUSPENDED), inventory, cash, session P\&L, P\&L 60\,s ago, arrival mid when unloading began; psychological ones also hold their own $L_{pain}$ and $R_{pain}$.
+  \item \textbf{Position traders} (60): type (loss-averse or neutral), position, cost basis (volume-weighted entry price), time opened, counts of realized and paper gains and losses.
+  \item \textbf{Spiking traders} (2) and the \textbf{Sell Algorithm} (0 or 1): remaining orders and units sold.
+\end{itemize*}
+Time is continuous with a nanosecond clock; one run is a 6.5-hour session (09:30--16:00).
+
+\subsection{Process overview and scheduling}
+
+The simulation is discrete-event. Each agent schedules its own next wake-up; the kernel pops the earliest event (ties broken by sequence number), lets that agent act, and repeats until the session ends. Orders execute immediately on arrival. Wake-up processes are Poisson unless stated: zero-intelligence orders (rate scaled by $a_t$), momentum decisions every 100\,ms (probability scaled by $a_t$), fundamentalist decisions every 10\,s, market-maker quoting and cancelling, position-trader entries (mean 300\,s) and reviews (mean 30\,s), spiking-trader activations, the Sell Algorithm every 12\,s from 14:30, and the market clock every 100\,ms. Market makers in STRESSED unload every 100\,ms.
+
+\subsection{Design concepts}
+
+\begin{itemize*}
+  \item \textbf{Basic principles}: prospect theory \citep{kahneman1979prospect, tversky1992advances}; the disposition effect \citep{shefrin1985disposition, odean1998reluctant}; inventory-driven liquidity withdrawal \citep{kirilenko2017flash}.
+  \item \textbf{Emergence}: crashes, their depth, speed and recovery, and volatility clustering emerge; no agent targets them.
+  \item \textbf{Adaptation and objectives}: psychological market makers choose between unloading and holding by comparing prospect values (Eq.~\ref{eq:value}); loss-averse traders exit with the propensity of Eq.~\ref{eq:exit}.
+  \item \textbf{Sensing}: all agents see the mid price and their own state; momentum traders see the EWMA signals; fundamentalists see the fundamental; market makers see their own P\&L.
+  \item \textbf{Interaction}: indirect, through the order book only.
+  \item \textbf{Stochasticity}: all decisions use the agent's own random stream; the fundamental path depends only on the seed.
+  \item \textbf{Heterogeneity}: psychological market makers draw individual pain thresholds (median $\times \exp(0.3z)$) from a separate stream, so their trading streams match their mechanical twins.
+  \item \textbf{Observation}: every trade, market-maker state change (with its reason), a book snapshot every 100\,ms and top-of-book depth every second are logged.
+\end{itemize*}
+
+\subsection{Initialization}
+
+The book starts empty at a fundamental of 100.00; market makers quote from the first event. The fundamental path for the whole session is drawn before trading starts. Agent ids are assigned in a fixed order (clock, zero-intelligence, fundamentalists, momentum, market makers, position traders, spiking traders, Sell Algorithm), so adding a treatment agent never changes another agent's stream.
+
+\subsection{Input data}
+
+None. The model uses no external time series.
+
+\subsection{Submodels}
+
+\begin{itemize*}
+  \item \textbf{Fundamental}: Ornstein--Uhlenbeck on a 1\,s grid, volatility 0.536 ticks per $\sqrt{\mathrm{s}}$ (calibrated), half-life of mean reversion 6.5\,h, exact discretization.
+  \item \textbf{Limit-order placement} (zero-intelligence and momentum): distance $\max(1, \mathrm{round}(\exp(\mu_\ell + \Sigma_\ell Z)))$ ticks from the mid on the passive side; Poisson cancellation.
+  \item \textbf{Fundamentalists}: market order toward the fundamental with probability $\min(1, (\kappa_1|x| + \kappa_2|x|^3)/30)$, where $x$ is the mispricing in points ($\kappa_1 = 0.139$, $\kappa_2 = 0.456$).
+  \item \textbf{Momentum traders}: every 100\,ms, demand $d = \beta \tanh(\gamma M)$, where $M$ is the long- or short-horizon EWMA signal; with probability $a_t|d|/30$ the trader places a limit order in the direction of $d$, and with 0.2 times that probability also a market order.
+  \item \textbf{Market makers}: bid and ask placed uniformly within the edge on each side of the mid; state machine and pain rules as in Section~\ref{sec:model}; unloading with immediate-or-cancel orders capped at 1\% from the arrival mid.
+  \item \textbf{Position traders}: market-order entry in a random direction; exit rule as in Section~\ref{sec:model}.
+  \item \textbf{Crash detection}: Definitions A and B as in Section~\ref{sec:calibration}.
+\end{itemize*}
+
+\section{Parameters}\label{app:params}
+
+\begin{table}[!h]
+\centering
+\small
+\begin{tabular}{p{0.47\textwidth}p{0.2\textwidth}p{0.24\textwidth}}
+\toprule
+Parameter & Value & Source \\
+\midrule
+Market makers / zero-intelligence / fundamentalists / momentum (each horizon) & 20 / 30 / 30 / 30 & \citet{gao2024hft} \\
+Market-maker quote rate, cancel rate (per s) & 1.635, 0.7428 & calibrated \\
+Market-maker edge (ticks), inventory limit (units) & 19.26, 5,559 & calibrated \\
+Market-maker suspension & 20 min & \citet{gao2024hft} \\
+Unload price protection & 1\% from arrival mid & this study \\
+Zero-intelligence order rate (per s) & 0.1416 & calibrated \\
+Limit-order distance $\mu_\ell$, $\Sigma_\ell$ (log ticks) & 1.93, 0.3 & \citet{gao2024hft} \\
+Momentum $\beta_{long}$, $\beta_{short}$, $\gamma$ & 0.3331, 0.6351, 18.93 & calibrated \\
+Fundamental volatility (ticks per $\sqrt{\mathrm{s}}$) & 0.5357 & calibrated \\
+Activity exponent $\eta$; fast, slow windows (s) & 1.404; 60.22, 1,800 & calibrated \\
+Prospect theory $\alpha$, $\lambda$ & 0.88, 2.25 & \citet{tversky1992advances} \\
+Pain thresholds $L_{pain}$, $R_{pain}$ (median, points per lot) & 575, 163 & 5th pct.\ of mechanical MMs \\
+Threshold spread; hard cap & 0.3; $2\times$ limit & this study \\
+Position traders; entry, review means (s) & 60; 300, 30 & this study \\
+Exit: loss-averse base, sensitivity; neutral & 0.07, 4.5; 0.098 & calibrated to \citet{odean1998reluctant} \\
+Spiking traders; orders $\times$ size & 2; 4 $\times$ 100 & \citet{gao2024hft} \\
+Sell Algorithm start, interval, total & 14:30, 12\,s, 100,000 & \citet{gao2024hft} \\
+Sell Algorithm share of volume $r$ & 0.25, 1.0 & experimental factor \\
+Crash detector $\sigma_{ref}$; $k$ & 0.118\% per 10 min; 2, 3, 4 & control pilot \\
+\bottomrule
+\end{tabular}
+\caption{All model parameters in the main experiment.}
+\label{tab:params}
+\end{table}
+
+\endparano
+
+% Notes: uncomment if \endnote is used
+% \theendnotes
+
+\bibliographystyle{jasss}
+\bibliography{references}
+
+\end{document}
