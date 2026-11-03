@@ -47,3 +47,14 @@ sweep.ROBUST=[c for c in sweep.ROBUST if c['variant']=='baucells']; sweep.run('r
 
 Seeds 10101-10500 are the confirmation set; 10001-10100 were the discovery set. The interaction did not
 replicate (see `paper/results/baucells_confirmation.txt`).
+
+## 6. Extensions (market-maker variants at 500 seeds; five-fold position-trader pool)
+
+```bash
+python3 analysis/extend_robust.py 4          # 7 market-maker variants, 0% loss-averse, seeds 10101-10500 (11,200 days)
+python3 -c "import sys; sys.path.insert(0,'analysis'); import sweep; \
+sweep.ROBUST=[c for c in sweep.ROBUST if c['variant']=='dose5']; sweep.run('robust', 500, 4)"   # 4,000 days
+python3 analysis/sweep.py collate robust && python3 analysis/stats.py robust
+python3 analysis/robust500.py                # results/robust/h1_500.md and .csv (Table 6, Figure 5)
+python3 analysis/figures.py main robust
+```

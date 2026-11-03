@@ -41,6 +41,7 @@ VARIANTS = {
     "band2": ["unload_band=0.02"],             # wider price protection
     "k_half": ["la_k=2.25"], "k_double": ["la_k=9"],  # loss-aversion strength (equivalently, value units)
     "baucells": ["la_ref_last=0.5"],           # reference point mixes purchase and last price
+    "dose5": ["n_pos=300"],                    # H2 with a 5x larger position-trader pool (300 instead of 60)
 }
 ROBUST = [{"variant": v, "mm_type": m, "la_share": la, "shock_r": sh}
           for v in VARIANTS for m, la, sh in itertools.product((0, 1), (0.0, 0.5), (0.0, 1.0))]

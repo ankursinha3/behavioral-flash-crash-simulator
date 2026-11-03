@@ -124,25 +124,30 @@ def fig_example(seed):
     save(fig, "fig4_example")
 
 
-def fig_robust(stats_main, stats_rob):
-    # Only variants that change the market makers: the loss-averse variants (k_half, k_double, baucells) leave
-    # the H1 coefficient (MM effect at 0% loss-averse) untouched by construction.
-    mm_variants = ("eta0", "spread0", "level_only", "rate_only", "rest600", "rest2400", "band2")
-    rows = [("Main (500 seeds)", stats_main["main"]["results"])] + [(v, stats_rob[v]["results"]) for v in mm_variants if v in stats_rob]
-    fig, axes = plt.subplots(1, 2, figsize=(6.5, 0.28 * len(rows) + 1.2), sharey=True)
-    for ax, sh in zip(axes, ("0", "1")):
-        for i, (lab, r) in enumerate(rows):
-            q = r.get(sh, {}).get("frequency", {}).get("mm_type")
-            if q:
-                ax.plot(q["ci"], [i, i], color=COL[1], linewidth=2)
-                ax.plot(q["irr"], i, marker="o", color=COL[1], markersize=5)
-        ax.axvline(1, color=MUTED, linewidth=1)
-        ax.set_xscale("log")
-        plain_log(ax.xaxis, [0.5, 1, 2, 5, 10])
-        ax.set_title(SHOCK[float(sh)], fontsize=9, color=INK)
-        ax.set_xlabel("Rate ratio, psych / mech flash crashes")
-    axes[0].set_yticks(range(len(rows)), [lab for lab, _ in rows])
-    axes[0].invert_yaxis()
+def fig_robust(csv):
+    """H1 at 0% loss-averse, main design and each market-maker variant, all on seeds 10001-10500 (robust500.py)."""
+    t = pd.read_csv(csv)
+    names = list(dict.fromkeys(t.variant))
+    labels = ["Main design" if n == "main" else n for n in names]
+    fig, axes = plt.subplots(2, 2, figsize=(6.8, 0.5 * len(names) + 2.2), sharey=True)
+    for col, sh in enumerate((0.0, 1.0)):
+        s_ = t[t.shock == sh].set_index("variant").loc[names]
+        for row, (est, lo, hi, ref, xlabel) in enumerate((
+                ("irr", "irr_lo", "irr_hi", 1, "Rate ratio of flash crashes, psych / mech"),
+                ("q05_diff", "q05_lo", "q05_hi", 0, "5th-pct crash depth, psych - mech (pp)"))):
+            ax = axes[row, col]
+            for i, (_, r) in enumerate(s_.iterrows()):
+                ax.plot([r[lo], r[hi]], [i, i], color=COL[1], linewidth=2)
+                ax.plot(r[est], i, marker="o", color=COL[1], markersize=5)
+            ax.axvline(ref, color=MUTED, linewidth=1)
+            if row == 0:
+                ax.set_xscale("log")
+                plain_log(ax.xaxis, [0.5, 1, 2, 3])
+                ax.set_title(SHOCK[sh], fontsize=9, color=INK)
+            ax.set_xlabel(xlabel, fontsize=8)
+    for row in range(2):
+        axes[row, 0].set_yticks(range(len(names)), labels)
+    axes[0, 0].invert_yaxis()
     fig.tight_layout()
     save(fig, "fig5_robustness")
 
@@ -164,8 +169,7 @@ def main(name, robust=None):
     seed = int((both[1] - both[0]).abs().idxmax()) if both.shape[1] == 2 and len(both.dropna()) else int(deep.idxmin()) if len(deep) else 10001
     fig_example(seed)
     if robust:
-        fig_robust(json.load(open(os.path.join(root, "stats.json"))),
-                   json.load(open(os.path.join(ROOT, "results", robust, "stats.json"))))
+        fig_robust(os.path.join(ROOT, "results", robust, "h1_500.csv"))
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@
 \email{sinhaankur43@gmail.com}
 
 \begin{abstract}
-Do market makers and traders who feel losses more than gains change flash crashes? We extend the agent-based limit order book of \citet{gao2024hft} with prospect-theory market makers, which hold losing inventory and withdraw on loss thresholds, and with loss-averse position traders calibrated to the disposition effect. Each behavioral agent replaces a mechanical twin that gives identical liquidity on calm days. Over 12,000 simulated days with common random numbers, psychological market makers made flash crashes 35--56\% more frequent at every shock level, contrary to our prediction that they would be rarer. The typical crash was barely deeper, but in an exploratory analysis of the tail the worst crashes were far deeper: the 5th-percentile crash fell 3.9\% against 0.5\% without a shock, and 5.3\% against 1.2\% under a strong sell program. The deep tail depends on the short-horizon loss trigger: in robustness runs, six of seven variants of the market-maker rules keep it, and keeping only the P\&L-level trigger removes most of it, consistent with market makers capitulating together on fast losses. We found no detectable effect of loss-averse traders, up to half of the position-trader pool, on recovery, and no detectable interaction between the two.
+Do market makers and traders who feel losses more than gains change flash crashes? We extend the agent-based limit order book of \citet{gao2024hft} with prospect-theory market makers, which hold losing inventory and withdraw on loss thresholds, and with loss-averse position traders calibrated to the disposition effect. Each behavioral agent replaces a mechanical twin that gives identical liquidity on calm days. Over 12,000 simulated days with common random numbers, psychological market makers made flash crashes 35--56\% more frequent at every shock level, contrary to our prediction that they would be rarer. The typical crash was barely deeper, but in an exploratory analysis of the tail the worst crashes were far deeper: the 5th-percentile crash fell 3.9\% against 0.5\% without a shock, and 5.3\% against 1.2\% under a strong sell program. The deep tail survives every variant of the market-maker rules we tried, but shrinks by about three quarters when only the P\&L-level pain trigger is kept, consistent with market makers capitulating together on fast losses. At the main design's scale, loss-averse traders had no detectable effect on recovery and no detectable interaction with market-maker type; in an exploratory run with five times as many position traders, more loss aversion slowed recovery slightly and reduced flash crashes, though with a holding-time confound.
 \end{abstract}
 
 \begin{keywords}
@@ -253,7 +253,7 @@ The tail comparison was chosen after seeing the main results, so it is explorato
 \label{fig:example}
 \end{figure}
 
-\textbf{Mechanism.} The withdrawal log points to the pain triggers. Mechanical market makers leave only at the inventory limit, about 11 times per day across all 20. Psychological market makers leave at the limit less often (7--8 times), since losing ones hold on, and log pain exits 13 times per day without a shock and 30 times under the strong shock (17 on the P\&L level, 11 on the 60\,s loss rate, 1 on both). These are exit events, not distinct market makers: because the reference point is the session start, a market maker below its level threshold exits again each time its 20-minute suspension ends, so in practice it stops quoting for the rest of the day, and one market maker can log up to about 19 level exits. Our interpretation is that a fast fall pushes several market makers past their rate threshold at about the same time, so liquidity disappears at once. We did not measure the timing of exits directly; the support for this reading is the robustness result that the deep tail persists with the rate trigger alone and mostly disappears with the level trigger alone (Section~\ref{sec:robustness}).
+\textbf{Mechanism.} The withdrawal log points to the pain triggers. Mechanical market makers leave only at the inventory limit, about 11 times per day across all 20. Psychological market makers leave at the limit less often (7--8 times), since losing ones hold on, and log pain exits 13 times per day without a shock and 30 times under the strong shock (17 on the P\&L level, 11 on the 60\,s loss rate, 1 on both). These are exit events, not distinct market makers: because the reference point is the session start, a market maker below its level threshold exits again each time its 20-minute suspension ends, so in practice it stops quoting for the rest of the day, and one market maker can log up to about 19 level exits. Our interpretation is that a fast fall pushes several market makers past their rate threshold at about the same time, so liquidity disappears at once. We did not measure the timing of exits directly; the support for this reading is the robustness result that the deep tail persists with the rate trigger alone and shrinks by about three quarters with the level trigger alone (Section~\ref{sec:robustness}).
 
 \subsection{H2: no detectable effect of loss-averse traders on recovery}
 
@@ -277,63 +277,65 @@ Loss-averse traders held positions 283--295\,s against 302--303\,s for neutral t
 %==========================================================================================
 \section{Robustness}\label{sec:robustness}
 
-Six of the seven variants that change the market-maker rules keep the deep tail; the exception removes the 60\,s loss-rate trigger. The frequency increase has a rate ratio above 1 in every variant under the strong shock, but without a shock it depends on the pain design. Each variant changes one assumption on the eight corner cells (market-maker type $\times$ 0 or 50\% loss-averse $\times$ no shock or 100\% shock), 100 seeds each (seeds 10001--10100), so the fair comparison is the main design on the same 100 seeds, given in the second row of Table~\ref{tab:robust} (Figure~\ref{fig:robust}). The three loss-aversion variants leave the market-maker cells at 0\% loss-averse unchanged; at that share they reproduce this 100-seed baseline exactly.
+Every variant that changes the market-maker rules keeps a deeper tail with psychological market makers, but keeping only the P\&L-level pain trigger shrinks it by about three quarters. The frequency increase holds in every variant under the strong shock; without a shock it depends on the pain design. Each variant changes one assumption. For the H1 comparisons the seven market-maker variants were run on the same 500 seeds as the main design (10001--10500) at 0\% loss-averse, with and without the strong shock; their 50\%-loss-averse cells use the first 100 seeds. Table~\ref{tab:robust} and Figure~\ref{fig:robust} compare each variant with the main design on identical seeds. Because these estimates use only the 0\%-loss-averse cells, the main design's rate ratios here (1.47, 1.47) differ slightly from Table~\ref{tab:freq}, which comes from the model across all loss-averse shares.
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=0.8\textwidth]{figures/fig5_robustness.pdf}
-\caption{Rate ratio of flash crashes (psychological / mechanical) at 0\% loss-averse, with 95\% intervals, across variants that change the market makers. Loss-aversion variants cannot change this comparison and are left out.}
+\includegraphics[width=0.9\textwidth]{figures/fig5_robustness.pdf}
+\caption{H1 across the market-maker variants at 0\% loss-averse, 500 seeds per cell: rate ratio of flash crashes (top) and difference in 5th-percentile crash depth (bottom), psychological minus mechanical, with 95\% intervals.}
 \label{fig:robust}
 \end{figure}
 
 \begin{table}[!t]
 \centering
-\begin{tabular}{lll}
+\small
+\begin{tabular}{llll}
 \toprule
-Variant & Change & 5th-pct.\ depth difference (pp) \\
- & & no shock / strong shock \\
+Variant & Change & Rate ratio & 5th-pct.\ depth difference (pp) \\
+ & & no shock / strong shock & no shock / strong shock \\
 \midrule
-Main (500 seeds) & -- & $-3.34$ / $-4.10$ \\
-Main, same 100 seeds & -- & $-3.09$ / $-3.57$ \\
-eta0 & no volatility-driven activity & $-2.88$ / $-1.54$ \\
-spread0 & identical pain thresholds & $-2.33$ / $-3.73$ \\
-level\_only & P\&L-level trigger only & $\mathbf{-0.36}$ / $\mathbf{-1.29}$ \\
-rate\_only & 60\,s loss-rate trigger only & $-3.32$ / $-4.14$ \\
-rest600 & 10-minute suspension & $-3.38$ / $-4.11$ \\
-rest2400 & 40-minute suspension & $-3.04$ / $-3.82$ \\
-band2 & 2\% price protection & $-3.99$ / $-4.90$ \\
+Main design & -- & 1.47 / 1.47 & $-3.34$ / $-4.10$ \\
+eta0 & no volatility-driven activity & 1.18 / 1.07 & $-2.91$ / $-2.24$ \\
+spread0 & identical pain thresholds & 1.19 / 1.47 & $-2.99$ / $-3.95$ \\
+level\_only & P\&L-level trigger only & 1.68 / 1.26 & $\mathbf{-0.58}$ / $\mathbf{-1.10}$ \\
+rate\_only & 60\,s loss-rate trigger only & 0.78 / 1.26 & $-3.25$ / $-4.17$ \\
+rest600 & 10-minute suspension & 2.33 / 1.51 & $-3.39$ / $-4.13$ \\
+rest2400 & 40-minute suspension & 1.94 / 1.96 & $-3.15$ / $-3.86$ \\
+band2 & 2\% price protection & 1.88 / 1.67 & $-4.22$ / $-5.28$ \\
 \bottomrule
 \end{tabular}
-\caption{Robustness of the deep tail: psychological minus mechanical 5th-percentile crash depth.}
+\caption{Robustness of H1 at 0\% loss-averse, 500 seeds per cell. Intervals are in Figure~\ref{fig:robust}; every depth interval excludes zero.}
 \label{tab:robust}
 \end{table}
 
 Three findings stand out.
 \begin{itemize*}
-  \item \textbf{The tail depends on the rate trigger.} With only the level trigger, the deep tail mostly disappears and its intervals include zero ($-0.36$ [$-0.53$, 0.02] and $-1.29$ [$-3.40$, 0.06] pp); with only the rate trigger, it is unchanged. This is consistent with capitulation on fast losses, rather than slow drawdowns, producing the deep crashes.
-  \item \textbf{The no-shock frequency increase is fragile.} Its point estimate falls to 1.00 [0.54, 1.86] with identical thresholds and 0.94 [0.51, 1.74] with the rate trigger alone. With 100 seeds the no-shock comparison is underpowered, however: the same-seed baseline itself is 1.61 [0.74, 3.51]. Under the strong shock every variant gives a ratio above 1, though the level-only interval includes 1 (1.28 [0.96, 1.70]).
-  \item \textbf{Without volatility-driven activity ($\eta = 0$, the original model of Gao et al.) the picture changes under the strong shock.} The rate ratio falls to 1.15 and the tail difference to $-1.54$ pp, partly because the mechanical market's own tail deepens ($-4.03\%$ instead of $-1.18\%$). The median-depth difference grows ($-0.80$ pp) and Definition B events with psychological market makers rise to 1.81 per day. The direction of every effect is unchanged.
+  \item \textbf{The tail depends mostly on the rate trigger.} With only the level trigger the tail difference shrinks to $-0.58$ [$-2.85$, $-0.25$] and $-1.10$ [$-2.39$, $-0.26$] pp; with only the rate trigger it is unchanged. This is consistent with capitulation on fast losses, rather than slow drawdowns, producing most of the deep crashes.
+  \item \textbf{The no-shock frequency increase is fragile.} It is not significant with identical thresholds (1.19 [0.89, 1.58]) or without volatility-driven activity (1.18 [0.94, 1.49]), and with the rate trigger alone the point estimate reverses (0.78 [0.61, 1.01], $p = 0.06$). Under the strong shock every variant gives a ratio significantly above 1.
+  \item \textbf{Without volatility-driven activity ($\eta = 0$, the original model of Gao et al.) the strong-shock effects shrink.} The rate ratio falls to 1.07 [1.01, 1.13] and the tail difference to $-2.24$ pp, largely because the mechanical market's own tail deepens ($-3.76\%$ instead of $-1.18\%$). The direction of every effect is unchanged.
 \end{itemize*}
 
 \textbf{Loss-aversion variants (H2).} Halving or doubling the exit sensitivity $\kappa_{LA}$ (equivalent to rescaling prospect-value units) and the reference point of \citet{baucells2011reference} (average of purchase and last price) give no significantly negative recovery slope, so H2 stays unsupported. Under the Baucells reference point the first 100 seeds showed a positive recovery interaction without a shock ($+0.56$, $p = 0.003$; $p = 0.038$ after Holm correction within that variant). A confirmatory run on 400 new seeds (10101--10500) did not replicate it: $-0.05$ $[-0.19, 0.10]$, $p = 0.52$ without a shock and $-0.03$ $[-0.18, 0.13]$, $p = 0.75$ under the strong shock. We therefore treat the first result as a chance finding.
+
+\textbf{A larger loss-averse population (H2, exploratory).} To test whether the null H2 result reflects a weak dose, we ran the eight corner cells (market-maker type $\times$ 0 or 50\% loss-averse $\times$ no shock or 100\% shock) with five times as many position traders (300 instead of 60), 500 seeds per cell (4,000 days). Without a shock, recovery now slows as the loss-averse share rises, in the direction H2 predicts: the slope is $-0.064$ [$-0.123$, $-0.005$] ($p = 0.03$) with mechanical and $-0.116$ [$-0.212$, $-0.020$] ($p = 0.02$) with psychological market makers. Under the strong shock neither slope differs from zero. Loss-averse traders also reduce flash crashes, most where psychological market makers are present: at 50\% loss-averse the psychological-to-mechanical rate ratio falls from 1.77 to 1.39 without a shock and from 1.67 to 1.45 under the strong shock (interaction $p = 0.001$ under the strong shock, $p = 0.13$ without). With Holm correction over the eight recovery and interaction tests of this run, only the strong-shock frequency interaction stays below 0.05. Two caveats apply. Loss-averse traders hold positions 16--19\% shorter than their neutral twins in this market (244--253\,s against 302\,s), so part of any effect may come from more frequent trading rather than from loss aversion. And the larger pool changes the market itself: control-condition daily volatility is 1.35\% (1.15\% in the main design). We read these results as suggestive evidence that loss-averse traders matter once they are a large enough part of the market, not as support for H2 at the scale of the main design.
 
 %==========================================================================================
 \section{Discussion and Limitations}\label{sec:discussion}
 
 The intuition behind H1 was that market makers who hold losing inventory absorb small shocks and so prevent crashes. They do absorb them, but holding builds larger inventories and losses, and when pain finally arrives it arrives for many of them in the same minute. The market trades frequent small inventory dumps for occasional collective withdrawals. Crashes become slightly more common and much deeper, the pattern of 6 May 2010, when liquidity providers turned into liquidity takers as their positions grew \citep{kirilenko2017flash}.
 
-For regulators and venue designers, this points at the trigger, not the bias. In our runs the deep tail depends on a short-horizon loss-rate limit; we read this as synchronized exits, though we did not measure exit timing directly. With identical thresholds the no-shock frequency effect weakens, but the deep tail remains. Wider price protection (2\%) makes the tail worse, not better ($-3.99$ / $-4.90$ pp against $-3.09$ / $-3.57$ on the same seeds).
+For regulators and venue designers, this points at the trigger, not the bias. In our runs the deep tail depends on a short-horizon loss-rate limit; we read this as synchronized exits, though we did not measure exit timing directly. With identical thresholds the no-shock frequency effect weakens, but the deep tail remains. Wider price protection (2\%) makes the tail worse, not better ($-4.22$ / $-5.28$ pp against $-3.34$ / $-4.10$ on the same seeds).
 
-Loss-averse position traders had no detectable effect at the shares we tried. A plausible reason is scale: 60 traders with one lot each are small against market makers holding thousands of units. The disposition effect slows their exits from losers, but the volume involved cannot move a crash.
+Loss-averse position traders had no detectable effect at the scale of the main design. Scale seems to be the reason: 60 traders with one lot each are small against market makers holding thousands of units. With five times as many, loss aversion slowed recovery slightly without a shock and reduced flash crashes, especially alongside psychological market makers. These exploratory effects are small and partly confounded with shorter holding times, but they suggest H2 deserves a test in a market where retail-style loss-averse traders are a substantial share of volume.
 
 The study has limitations.
 \begin{itemize*}
   \item One stylized market, calibrated to provisional stylized-fact targets, not to a specific exchange.
-  \item The volatility-driven activity term is our addition to \citet{gao2024hft}. Without it ($\eta = 0$) the strong-shock rate ratio and tail difference shrink, partly because the mechanical market's tail deepens, while other effects grow (Section~\ref{sec:robustness}).
+  \item The volatility-driven activity term is our addition to \citet{gao2024hft}. Without it ($\eta = 0$) the strong-shock rate ratio and tail difference shrink, largely because the mechanical market's own tail deepens (Section~\ref{sec:robustness}).
   \item Pain thresholds are set from the mechanical market makers' own tail (5th percentile). Other calibrations are possible; the threshold variants show the results depend on the rate trigger.
   \item The 5th-percentile depth comparison was not pre-specified; treat it as exploratory, though its intervals are far from zero.
-  \item Robustness variants use 100 seeds, so their intervals are about three times as wide as the main sweep's.
-  \item Position traders are a small share of volume, so H2 tests a weak dose, and their holding times are not perfectly matched across types in the experimental market (Section~\ref{sec:results}).
+  \item The 50\%-loss-averse cells of the robustness variants use 100 seeds, so their intervals are about three times as wide as the main sweep's; the H1 comparisons at 0\% loss-averse use 500 seeds.
+  \item Position traders are a small share of volume in the main design, so H2 there tests a weak dose; the five-fold dose is exploratory. Holding times are not matched across trader types in the experimental markets (3--6\% shorter for loss-averse traders in the main design, 16--19\% with the larger pool).
   \item We infer synchronized withdrawal from the robustness variants; exit timing was not measured directly. A larger loss-averse population is the natural next experiment.
   \item \citet{gao2024hft} give no units for $p_{edge}$, $\mu_\ell$ and $\Sigma_\ell$. We read them in ticks (Section~\ref{sec:model}), so parameter values are not directly comparable with theirs.
 \end{itemize*}
@@ -353,7 +355,10 @@ Calibration search & 1001 onward & -- \\
 Calibration control (mech.\ vs psych.) & 1--20 & 40 \\
 Pilots (without, then with spikes); $\sigma_{ref}$ & 5001--5100 & 200 \\
 Main sweep & 10001--10500 & 12,000 \\
-Robustness & 10001--10100 (Baucells: 10001--10500) & 11,200 \\
+Robustness, all variants & 10001--10100 & 8,000 \\
+Robustness, Baucells extension & 10101--10500 & 3,200 \\
+Robustness, market-maker variants at 0\% LA & 10101--10500 & 11,200 \\
+Five-fold position-trader pool & 10001--10500 & 4,000 \\
 \bottomrule
 \end{tabular}
 \caption{Seeds and sizes of all runs.}
