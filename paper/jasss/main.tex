@@ -113,9 +113,9 @@ Every withdrawal is logged with its reason: inventory limit, pain level, pain ra
 
 \textbf{Position traders.} A fixed pool of 60 enters single positions of 100 at random (mean every 300\,s) and reviews them every 30\,s on average. A share of them, $s_{LA}$, is loss-averse; the rest are neutral twins. A neutral twin exits with probability 0.098 per review. A loss-averse trader exits with probability
 \begin{equation}\label{eq:exit}
-P_{exit} = \min\!\Big(1,\ 0.07 \exp\!\big(4.5\,[\,v(g) - \tfrac12 v(g+d) - \tfrac12 v(g-d)\,]\big)\Big),
+P_{exit} = \min\!\Big(1,\ p_0 \exp\!\big(\kappa_{LA}\,[\,v(g) - \tfrac12 v(g+d) - \tfrac12 v(g-d)\,]\big)\Big),
 \end{equation}
-where $g$ is the paper gain per unit against the purchase price and $d$ is the expected move over one review. This yields a ratio of the proportion of gains realized to the proportion of losses realized (PGR/PLR) of 1.58, close to the 1.51 of \citet{odean1998reluctant}, at a mean holding time of 306\,s against the twins' 298\,s.
+where $g$ is the paper gain per unit (in points) against the purchase price, $d$ is the expected move over one review, $p_0 = 0.07$ is the base exit probability and $\kappa_{LA} = 4.5$ is the \emph{exit sensitivity}: how strongly the prospect-value comparison moves the exit probability. The bracket is positive when selling now is worth more than holding one more review, which is the case after gains (concave $v$), and negative after losses (convex $v$). $\kappa_{LA} = 0$ gives a constant exit probability like the neutral twin's. This yields a ratio of the proportion of gains realized to the proportion of losses realized (PGR/PLR) of 1.58, close to the 1.51 of \citet{odean1998reluctant}, at a mean holding time of 306\,s against the twins' 298\,s.
 
 \textbf{Shock: Sell Algorithm.} After Gao et al.'s institutional trader and the 2010 sell program: from 14:30, every 12\,s, it sells a share $r$ of the volume traded in the previous minute, scaled to the 12\,s interval (at least 100 units), up to 100,000 units in total. We use $r = 0.25$ and $r = 1.0$; at Gao et al.'s 9\% the market absorbed the program.
 
@@ -124,7 +124,9 @@ where $g$ is the paper gain per unit against the purchase price and $d$ is the e
 
 The baseline reproduces the main stylized facts of 1-second returns \citep{cont2001empirical} on 19 of 20 fresh days, while market makers quote 98.8\% of the time.
 
-\textbf{Search.} A random search with local refinement tuned 11 parameters: market-maker quote rate, cancel rate, edge and inventory limit, momentum parameters, the zero-intelligence rate, fundamental volatility, $\eta$ and the fast window. The score was the distance to provisional targets, plus a constraint that market makers quote about 95\% of the time. Without that constraint the search passed by keeping market makers suspended 89\% of the day. Targets are provisional, not fitted to a specific market.
+\textbf{Search.} A random search with local refinement tuned 11 parameters: market-maker quote rate, cancel rate, edge and inventory limit, momentum parameters, the zero-intelligence rate, fundamental volatility, $\eta$ and the fast window. The score was the distance to target values for the stylized facts in Table~\ref{tab:facts}, plus a constraint that market makers quote about 95\% of the time. Without that constraint the search passed by keeping market makers suspended 89\% of the day.
+
+\textbf{Why qualitative targets.} The model is built to test a mechanism, not to forecast one market, so it needs to be a plausible market, not a copy of a particular one. We therefore calibrate to the stylized facts that hold across markets and time scales \citep{cont2001empirical}: heavy-tailed returns, with tail indices typically between 2 and 5; linear autocorrelations that are insignificant beyond very short intraday lags; and slowly decaying autocorrelation of absolute or squared returns (volatility clustering). Our targets sit inside these ranges (a tail index of about 3, zero linear autocorrelation from 30\,s, positive squared-return autocorrelation that persists past 90\,s) rather than at values estimated from one asset's tick data. Two features make the results robust to this choice: both market-maker types are calibrated to the same baseline, and the treatment effects are measured as paired differences on identical order flow. Fitting the baseline to a specific market, such as E-mini futures in 2010, is a natural extension.
 
 \textbf{Gate.} A day passes if returns have fat tails, no linear autocorrelation at lags of 30 to 90\,s, squared-return autocorrelation above the noise band at lags 1 and 30, and market makers quote at least 80\% of the time (Table~\ref{tab:facts}). With position traders added the gate passes on 19 of 20 days at 0\% loss-averse and 20 of 20 at 50\%. With spiking traders it passes on 16 of 20.
 
@@ -180,7 +182,7 @@ Sell Algorithm & none; 25\%; 100\% of volume \\
 
 \textbf{H3.} The market-maker $\times$ loss-averse interaction in both the frequency and the recovery model.
 
-\textbf{Multiple testing.} All primary tests (frequency, depth, speed, two recovery slopes and two interactions, at three shock levels) form one family with Holm's correction.
+\textbf{Multiple testing.} All primary tests (frequency, depth, speed, two recovery slopes and two interactions, at three shock levels) form one family of 21 tests with Holm's correction; Appendix~\ref{app:stats} lists every one.
 
 \textbf{Confound check.} Loss-averse and neutral holding times are logged for every day, since a change in holding time alone would change order flow.
 
@@ -191,7 +193,7 @@ Psychological market makers made flash crashes more frequent, not rarer, and mad
 
 \subsection{H1: frequency is the opposite of the prediction}
 
-With psychological market makers there were 35--56\% more flash crashes at every shock level (Figure~\ref{fig:freq}, Table~\ref{tab:freq}). Rate ratios come from the model, which is linear in loss-averse share, so they differ slightly from the raw ratios of the per-day rates (1.47, 1.25, 1.47). Paired by seed, a psychological day has more flash crashes than its mechanical twin 25\% of the time and fewer 14\% of the time. The direction holds for all detection thresholds, and the effect grows with crash size: rate ratios of 1.05, 1.06 and 1.24 at $k = 2$, and 5.85, 3.39 and 1.38 at $k = 4$. H1's prediction of fewer crashes is rejected.
+With psychological market makers there were 35--56\% more flash crashes at every shock level (Figure~\ref{fig:freq}, Table~\ref{tab:freq}). Rate ratios come from the model, which is linear in loss-averse share, so they differ slightly from the raw ratios of the per-day rates (1.47, 1.25, 1.47). Paired by seed, a psychological day has more flash crashes than its mechanical twin 25\% of the time and fewer 14\% of the time. The direction holds for all detection thresholds, and the effect grows with crash size: rate ratios of 1.05, 1.06 and 1.24 at $k = 2$, and 5.85, 3.39 and 1.38 at $k = 4$ (Table~\ref{tab:k}). H1's prediction of fewer crashes is rejected.
 
 \begin{figure}[!t]
 \centering
@@ -312,7 +314,7 @@ Three findings stand out.
   \item \textbf{The original activity of Gao et al.\ ($\eta = 0$) shrinks the strong-shock effects} (rate ratio 1.15, tail $-1.54$ pp) but does not reverse them.
 \end{itemize*}
 
-\textbf{Loss-aversion variants (H2).} Halving or doubling the loss-averse exit sensitivity (equivalent to rescaling prospect-value units) and the reference point of \citet{baucells2011reference} (average of purchase and last price) give no significantly negative recovery slope, so H2 stays unsupported. Under the Baucells reference point the first 100 seeds showed a positive recovery interaction without a shock ($+0.56$, uncorrected $p < 0.01$). A confirmatory run on 400 new seeds (10101--10500) did not replicate it: $-0.05$ $[-0.19, 0.10]$, $p = 0.52$ without a shock and $-0.03$ $[-0.18, 0.13]$, $p = 0.75$ under the strong shock. We treat the first result as a false positive from many uncorrected robustness tests.
+\textbf{Loss-aversion variants (H2).} Halving or doubling the exit sensitivity $\kappa_{LA}$ (equivalent to rescaling prospect-value units) and the reference point of \citet{baucells2011reference} (average of purchase and last price) give no significantly negative recovery slope, so H2 stays unsupported. Under the Baucells reference point the first 100 seeds showed a positive recovery interaction without a shock ($+0.56$, uncorrected $p < 0.01$). A confirmatory run on 400 new seeds (10101--10500) did not replicate it: $-0.05$ $[-0.19, 0.10]$, $p = 0.52$ without a shock and $-0.03$ $[-0.18, 0.13]$, $p = 0.75$ under the strong shock. We treat the first result as a false positive from many uncorrected robustness tests.
 
 %==========================================================================================
 \section{Discussion and Limitations}\label{sec:discussion}
@@ -395,7 +397,7 @@ The simulation is discrete-event. Each agent schedules its own next wake-up; the
   \item \textbf{Sensing}: all agents see the mid price and their own state; momentum traders see the EWMA signals; fundamentalists see the fundamental; market makers see their own P\&L.
   \item \textbf{Interaction}: indirect, through the order book only.
   \item \textbf{Stochasticity}: all decisions use the agent's own random stream; the fundamental path depends only on the seed.
-  \item \textbf{Heterogeneity}: psychological market makers draw individual pain thresholds (median $\times \exp(0.3z)$) from a separate stream, so their trading streams match their mechanical twins.
+  \item \textbf{Heterogeneity}: psychological market makers draw individual pain thresholds, the median times $\exp(0.3z)$, from a separate stream, so their trading streams match their mechanical twins.
   \item \textbf{Observation}: every trade, market-maker state change (with its reason), a book snapshot every 100\,ms and top-of-book depth every second are logged.
 \end{itemize*}
 
@@ -432,8 +434,13 @@ Market makers / zero-intelligence / fundamentalists / momentum (each horizon) & 
 Market-maker quote rate, cancel rate (per s) & 1.635, 0.7428 & calibrated \\
 Market-maker edge (ticks), inventory limit (units) & 19.26, 5,559 & calibrated \\
 Market-maker suspension & 20 min & \citet{gao2024hft} \\
+Market-maker quote size; unload chunk, interval; unload target & 100; 100, 0.1\,s; $|$inventory$| \le 101$ & \citet{gao2024hft} \\
 Unload price protection & 1\% from arrival mid & this study \\
 Zero-intelligence order rate (per s) & 0.1416 & calibrated \\
+Zero-intelligence market-to-limit ratio $\rho$ (market order with prob.\ $\rho/(1+\rho)$) & 0.2 & \citet{gao2024hft} \\
+Limit-order cancel rate, zero-intelligence and momentum (per s) & 0.05 & \citet{gao2024hft} \\
+Momentum market-order share (of limit-order probability) & 0.2 & \citet{gao2024hft} \\
+Order size, all agents (units) & 100 & \citet{gao2024hft} \\
 Limit-order distance $\mu_\ell$, $\Sigma_\ell$ (log ticks) & 1.93, 0.3 & \citet{gao2024hft} \\
 Momentum $\beta_{long}$, $\beta_{short}$, $\gamma$ & 0.3331, 0.6351, 18.93 & calibrated \\
 Fundamental volatility (ticks per $\sqrt{\mathrm{s}}$) & 0.5357 & calibrated \\
@@ -442,8 +449,8 @@ Prospect theory $\alpha$, $\lambda$ & 0.88, 2.25 & \citet{tversky1992advances} \
 Pain thresholds $L_{pain}$, $R_{pain}$ (median, points per lot) & 575, 163 & 5th pct.\ of mechanical MMs \\
 Threshold spread; hard cap & 0.3; $2\times$ limit & this study \\
 Position traders; entry, review means (s) & 60; 300, 30 & this study \\
-Exit: loss-averse base, sensitivity; neutral & 0.07, 4.5; 0.098 & calibrated to \citet{odean1998reluctant} \\
-Spiking traders; orders $\times$ size & 2; 4 $\times$ 100 & \citet{gao2024hft} \\
+Exit: loss-averse base $p_0$, sensitivity $\kappa_{LA}$; neutral & 0.07, 4.5; 0.098 & calibrated to \citet{odean1998reluctant} \\
+Spiking traders; activation rate (per s); orders $\times$ size & 2; 0.05; 4 $\times$ 100, one per 100\,ms & \citet{gao2024hft} \\
 Sell Algorithm start, interval, total & 14:30, 12\,s, 100,000 & \citet{gao2024hft} \\
 Sell Algorithm share of volume $r$ & 0.25, 1.0 & experimental factor \\
 Crash detector $\sigma_{ref}$; $k$ & 0.118\% per 10 min; 2, 3, 4 & control pilot \\
@@ -451,6 +458,61 @@ Crash detector $\sigma_{ref}$; $k$ & 0.118\% per 10 min; 2, 3, 4 & control pilot
 \end{tabular}
 \caption{All model parameters in the main experiment.}
 \label{tab:params}
+\end{table}
+
+\section{Full Statistical Results}\label{app:stats}
+
+Table~\ref{tab:k} gives the H1 frequency test at every detection threshold, and Table~\ref{tab:holm} every test in the primary family at $k = 3$, with Holm-corrected p-values. All models use seed-clustered standard errors; depth and speed intervals come from a seed bootstrap with 2,000 draws, whose smallest attainable p-value is 0.0005.
+
+\begin{table}[!h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llll}
+\toprule
+Shock & $k = 2$ & $k = 3$ (primary) & $k = 4$ \\
+\midrule
+None & 1.05 [0.99, 1.11], $p = 0.10$ & 1.56 [1.23, 1.97], $p = 0.0002$ & 5.85 [3.62, 9.45], $p < 10^{-12}$ \\
+25\% of volume & 1.06 [1.00, 1.12], $p = 0.053$ & 1.35 [1.12, 1.63], $p = 0.002$ & 3.39 [2.40, 4.79], $p < 10^{-11}$ \\
+100\% of volume & 1.24 [1.19, 1.29], $p < 10^{-22}$ & 1.45 [1.37, 1.54], $p < 10^{-33}$ & 1.38 [1.29, 1.47], $p < 10^{-21}$ \\
+\bottomrule
+\end{tabular}
+\caption{H1 frequency at each detection threshold: rate ratio of flash crashes (psychological / mechanical) at 0\% loss-averse, negative binomial model, 95\% CI and uncorrected $p$. Only $k = 3$ enters the Holm family.}
+\label{tab:k}
+\end{table}
+
+\begin{table}[!h]
+\centering
+\small
+\begin{tabular}{p{0.3\textwidth}lllll}
+\toprule
+Test & Shock & Estimate & 95\% CI & $p$ & Holm $p$ \\
+\midrule
+H1 frequency (rate ratio) & none & 1.56 & [1.23, 1.97] & 0.0002 & 0.004 \\
+ & 25\% & 1.35 & [1.12, 1.63] & 0.002 & 0.027 \\
+ & 100\% & 1.45 & [1.37, 1.54] & $< 10^{-33}$ & $< 10^{-32}$ \\
+H1 median depth, psych $-$ mech (pp) & none & $-0.016$ & [$-0.031$, $-0.008$] & 0.001 & 0.017 \\
+ & 25\% & $-0.016$ & [$-0.025$, $-0.007$] & 0.001 & 0.017 \\
+ & 100\% & $-0.051$ & [$-0.086$, $-0.023$] & 0.0005 & 0.010 \\
+H1 median speed, psych $-$ mech (s) & none & $-4$ & [$-12$, 2.5] & 0.29 & 1 \\
+ & 25\% & $-6$ & [$-12$, $-1$] & 0.013 & 0.18 \\
+ & 100\% & $-38$ & [$-51$, $-21$] & 0.0005 & 0.010 \\
+H2 recovery slope, mechanical & none & $-0.022$ & [$-0.087$, 0.044] & 0.52 & 1 \\
+ & 25\% & $-0.012$ & [$-0.069$, 0.046] & 0.69 & 1 \\
+ & 100\% & 0.002 & [$-0.048$, 0.053] & 0.93 & 1 \\
+H2 recovery slope, psychological & none & 0.076 & [$-0.053$, 0.205] & 0.25 & 1 \\
+ & 25\% & $-0.005$ & [$-0.110$, 0.100] & 0.93 & 1 \\
+ & 100\% & 0.084 & [0.006, 0.163] & 0.036 & 0.46 \\
+H3 frequency interaction (rate ratio) & none & 1.63 & [0.75, 3.54] & 0.22 & 1 \\
+ & 25\% & 1.32 & [0.73, 2.41] & 0.36 & 1 \\
+ & 100\% & 1.10 & [0.91, 1.32] & 0.33 & 1 \\
+H3 recovery interaction & none & 0.098 & [$-0.046$, 0.242] & 0.18 & 1 \\
+ & 25\% & 0.007 & [$-0.113$, 0.127] & 0.91 & 1 \\
+ & 100\% & 0.082 & [$-0.006$, 0.170] & 0.068 & 0.82 \\
+\bottomrule
+\end{tabular}
+\caption{All 21 tests of the primary family (Definition A, $k = 3$). Recovery slopes are the change in the fraction recovered 10 minutes after the low per unit of loss-averse share. Kolmogorov--Smirnov tests of the full depth distributions give $p < 10^{-8}$ at every shock level.}
+\label{tab:holm}
 \end{table}
 
 \endparano
