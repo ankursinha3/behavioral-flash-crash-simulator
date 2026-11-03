@@ -37,3 +37,13 @@ python3 analysis/sweep.py collate main && python3 analysis/stats.py main       #
 python3 analysis/sweep.py collate robust && python3 analysis/stats.py robust   # results/robust/stats.md
 python3 analysis/figures.py main robust                                        # paper/figures/
 ```
+
+## 5. Baucells confirmation (400 extra seeds for one variant)
+
+```bash
+python3 -c "import sys; sys.path.insert(0,'analysis'); import sweep; \
+sweep.ROBUST=[c for c in sweep.ROBUST if c['variant']=='baucells']; sweep.run('robust', 500, 4)"
+```
+
+Seeds 10101-10500 are the confirmation set; 10001-10100 were the discovery set. The interaction did not
+replicate (see `paper/results/baucells_confirmation.txt`).

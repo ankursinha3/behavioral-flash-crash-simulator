@@ -1,0 +1,5 @@
+Baucells reference point (la_ref_last=0.5): recovery interaction mm_type x la_share, Definition A k=3, seed-clustered OLS
+discovery 10001-10100   no shock +0.563 [0.192, 0.934] p=0.0029 | strong shock +0.262 [0.004, 0.520] p=0.046
+confirm   10101-10500   no shock -0.047 [-0.190, 0.095] p=0.516 | strong shock -0.025 [-0.176, 0.127] p=0.751
+all       10001-10500   no shock +0.086 [-0.055, 0.227] p=0.232 | strong shock +0.033 [-0.098, 0.165] p=0.620
+Verdict: not replicated; treated as a false positive.
