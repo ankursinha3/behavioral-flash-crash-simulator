@@ -2,7 +2,28 @@
 
 Do psychologically realistic market makers and loss-averse traders change the frequency and shape of flash crashes in a high-fidelity limit order book? This repo is the C++ simulator for that research project.
 
-## Status: Phase 6 ready to run (sweeps)
+## Status: Phase 7 (statistics, robustness, paper)
+
+Reproduce everything with [REPRODUCE.md](REPRODUCE.md). Licensed under MIT ([LICENSE](LICENSE)).
+
+### Phase 7: statistics and robustness
+
+- `analysis/stats.py <name>`: negative binomial frequency models, seed-cluster bootstrap for depth and speed, recovery regressions and interactions, Holm-corrected, written to `results/<name>/stats.md` and `stats.json`. `--selftest` checks it finds planted effects.
+- `analysis/sweep.py run robust 100`: 10 variants, each changing one assumption on the 8 corner cells (MM type × 0 or 50% loss-averse × no shock or 100% shock), 100 seeds each, paired with the main sweep's seeds.
+
+| Variant | Change |
+|---|---|
+| `eta0` | no volatility-driven activity (Gao's original) |
+| `spread0` | identical pain thresholds for all psychological MMs |
+| `level_only`, `rate_only` | only one pain trigger |
+| `rest600`, `rest2400` | MM suspension 10 or 40 min (main: 20) |
+| `band2` | 2% price protection (main: 1%) |
+| `k_half`, `k_double` | loss-averse exit sensitivity ÷2 or ×2; equivalent to rescaling prospect-value units |
+| `baucells` | reference point = average of purchase price and last reviewed price (`la_ref_last=0.5`) |
+
+New overrides, both defaulting to the main-sweep behavior (byte-identical logs checked): `mm_rest` (seconds) and `la_ref_last`.
+
+- `analysis/figures.py main robust`: paper figures in `paper/figures/`.
 
 ### Phase 6: experiment setup
 

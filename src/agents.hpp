@@ -299,6 +299,10 @@ struct PositionTrader : Agent {
     double enter_rate = 1.0 / 300, review_rate = 1.0 / 30;  // per second
     double p_exit = 0.1, k = 10;
     double alpha = 0.88, lambda = 2.25;  // Tversky & Kahneman (1992)
+    // Robustness: reference = (1 - ref_last) * purchase price + ref_last * mid at the previous review
+    // (Baucells, Weber & Welfens 2011: first and last price both matter). 0 = purchase price (D2).
+    double ref_last = 0;
+    double last_mid = 0;
     Qty size = 100;
 
     Qty position = 0;
@@ -325,14 +329,16 @@ struct PositionTrader : Agent {
             opened = s.now();
         } else {
             Qty q = std::abs(position);
-            double g = (s.mid() - cost / double(q)) / POINT * (position > 0 ? 1 : -1);
+            double ref = (1 - ref_last) * cost / double(q) + ref_last * (last_mid > 0 ? last_mid : cost / double(q));
+            double g = (s.mid() - ref) / POINT * (position > 0 ? 1 : -1);
+            last_mid = s.mid();
             double d = std::sqrt(clock.v_fast / review_rate / 0.1);  // clock variance is per 100 ms step
             bool sell = rng.uniform() < exit_probability(g, d);
             if (g > 0) ++(sell ? realized_gain : paper_gain);
             if (g < 0) ++(sell ? realized_loss : paper_loss);
             if (sell) {
                 s.market(id, position > 0 ? Side::Sell : Side::Buy, q);
-                if (position == 0) { ++exits; held += s.now() - opened; }
+                if (position == 0) { ++exits; held += s.now() - opened; last_mid = 0; }
             }
         }
         s.wakeup(id, s.now() + rng.exp_ns(position == 0 ? enter_rate : review_rate));
@@ -412,6 +418,8 @@ struct PopulationConfig {
     int mm_type = 0;
     double L_pain = 575, R_pain = 163, mm_tau = 60, cap_mult = 2;
     double pain_spread = 0.3;  // each PsychMM's thresholds = median * exp(pain_spread * z); 0 = identical
+    double mm_rest = 1200;      // seconds suspended (Gao: 20 min); robustness only
+    double la_ref_last = 0;     // loss-averse reference point weight on last price; robustness only
     double unload_band = 0.01;  // both MM types: unload no worse than 1% from arrival mid; 0 = unprotected
     // Phase 6: background spiking traders (D7) and shock = 1 adds the Sell Algorithm
     int n_spike = 0, spike_orders = 4;
@@ -456,6 +464,8 @@ struct PopulationConfig {
         else if (k == "cap_mult") cap_mult = v;
         else if (k == "pain_spread") pain_spread = v;
         else if (k == "unload_band") unload_band = v;
+        else if (k == "mm_rest") mm_rest = v;
+        else if (k == "la_ref_last") la_ref_last = v;
         else if (k == "shock") shock = int(v);
         else if (k == "n_spike") n_spike = int(v);
         else if (k == "spike_orders") spike_orders = int(v);
@@ -507,6 +517,7 @@ inline MarketClock& add_population(Sim& s, const PopulationConfig& c = {}) {
         mm.edge_max = c.mm_edge;
         mm.cancel_rate = c.mm_cancel_rate;
         mm.unload_band = c.unload_band;
+        mm.rest = Time(c.mm_rest * SEC);
     }
     int n_la = int(std::lround(c.la_share * c.n_pos));
     for (int i = 0; i < c.n_pos; ++i) {
@@ -515,6 +526,7 @@ inline MarketClock& add_population(Sim& s, const PopulationConfig& c = {}) {
         p.review_rate = c.pos_review_rate;
         p.p_exit = p.loss_averse ? c.la_p_exit : c.neutral_p_exit;
         p.k = c.la_k;
+        p.ref_last = c.la_ref_last;
     }
     for (int i = 0; i < c.n_spike; ++i) {  // after the baseline agents, so their ids and streams don't change
         auto& sp = s.add<SpikingTrader>();

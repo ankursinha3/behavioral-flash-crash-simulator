@@ -206,6 +206,22 @@ int main() {
         CHECK(!early);
     }
 
+    // Robustness switches reach the agents: suspension length and the loss-averse reference point.
+    {
+        Sim s(7, SEC, "test_r.bin");
+        PopulationConfig c;
+        c.set("mm_rest=600");
+        c.set("la_ref_last=0.5");
+        c.la_share = 1;
+        add_population(s, c);
+        bool mm = false, pt = false;
+        for (auto& a : s.agents()) {
+            if (auto* m = dynamic_cast<MechanicalMM*>(a.get())) mm = m->rest == 600 * SEC;
+            if (auto* p = dynamic_cast<PositionTrader*>(a.get())) pt = p->ref_last == 0.5;
+        }
+        CHECK(mm && pt);
+    }
+
         std::printf(failures ? "%d FAILED\n" : "all tests passed\n", failures);
     return failures != 0;
 }

@@ -8,7 +8,8 @@ Every configuration runs the same experiment seeds (10001, 10002, ...), so diffe
 configurations are paired: common random numbers.
 
 Usage:
-  python3 analysis/sweep.py run <name> [n_seeds=500] [workers=all cores]   # resumable: rerun to continue
+  python3 analysis/sweep.py run <name> [n_seeds=500] [workers=all cores] [reverse]   # resumable: rerun to continue
+  python3 analysis/sweep.py run robust 100 4                               # robustness variants (VARIANTS)
   python3 analysis/sweep.py collate <name>                                  # writes days.csv, events_A.csv, events_B.csv
 Results go to results/<name>/ (one small JSON per simulated day; raw logs are deleted after analysis).
 """
@@ -27,14 +28,35 @@ FIRST_SEED = 10001  # calibration used 1001+, the pilot 5001+
 KS = (2, 3, 4)
 GRID = [{"mm_type": m, "la_share": la, "shock_r": sh}
         for m, la, sh in itertools.product((0, 1), (0.0, 0.1, 0.25, 0.5), (0.0, 0.25, 1.0))]
+# Robustness (sweep name "robust"): each variant changes one assumption on the corner cells of the main grid.
+# k = 2 and 4 need no runs (they come from the main sweep). Prospect-value units need none either: with a
+# power value function v(cx) = c^alpha v(x), rescaling units is the same as rescaling la_k (covered below),
+# and the PsychMM hold-or-unload comparison does not depend on units at all.
+VARIANTS = {
+    "eta0": ["eta=0"],                         # no volatility-driven activity (Gao's original model)
+    "spread0": ["pain_spread=0"],              # identical pain thresholds for all psychological MMs
+    "level_only": ["R_pain=1e12"],             # pain trigger on P&L level only
+    "rate_only": ["L_pain=1e12"],              # pain trigger on 60 s loss only
+    "rest600": ["mm_rest=600"], "rest2400": ["mm_rest=2400"],  # suspension 10 / 40 min (main: 20)
+    "band2": ["unload_band=0.02"],             # wider price protection
+    "k_half": ["la_k=2.25"], "k_double": ["la_k=9"],  # loss-aversion strength (equivalently, value units)
+    "baucells": ["la_ref_last=0.5"],           # reference point mixes purchase and last price
+}
+ROBUST = [{"variant": v, "mm_type": m, "la_share": la, "shock_r": sh}
+          for v in VARIANTS for m, la, sh in itertools.product((0, 1), (0.0, 0.5), (0.0, 1.0))]
+
+
+def grid(name):
+    return ROBUST if name == "robust" else GRID
 
 
 def config_id(c):
-    return f"mm{c['mm_type']}_la{c['la_share']:g}_sh{c['shock_r']:g}"
+    return (c["variant"] + "/" if "variant" in c else "") + f"mm{c['mm_type']}_la{c['la_share']:g}_sh{c['shock_r']:g}"
 
 
 def args(c):
     a = [f"mm_type={c['mm_type']}", f"la_share={c['la_share']}"]
+    a += VARIANTS.get(c.get("variant"), [])
     return a + ([f"shock=1", f"shock_r={c['shock_r']}"] if c["shock_r"] > 0 else ["shock=0"])
 
 
@@ -68,17 +90,19 @@ def job(c, seed, sigma, path):
     return path
 
 
-def run(name, n_seeds, workers):
+def run(name, n_seeds, workers, reverse=False):
     sigma = crashes.sigma_ref()
     todo = []
-    for c in GRID:
+    for c in grid(name):
         d = os.path.join(ROOT, "results", name, config_id(c))
         os.makedirs(d, exist_ok=True)
         for seed in range(FIRST_SEED, FIRST_SEED + n_seeds):
             p = os.path.join(d, f"{seed}.json")
             if not os.path.exists(p):
                 todo.append((c, seed, p))
-    total = len(GRID) * n_seeds
+    if reverse:  # a second machine works from the other end of the queue; results merge by copying
+        todo.reverse()
+    total = len(grid(name)) * n_seeds
     print(f"{total - len(todo)}/{total} days already done; running {len(todo)} on {workers} workers", flush=True)
     t0 = time.time()
     with ProcessPoolExecutor(workers) as pool:
@@ -93,13 +117,13 @@ def run(name, n_seeds, workers):
 def collate(name):
     root = os.path.join(ROOT, "results", name)
     days, ea, eb = [], [], []
-    for c in GRID:
+    for c in grid(name):
         d = os.path.join(root, config_id(c))
         for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             if not fn.endswith(".json"):
                 continue
             r = json.load(open(os.path.join(d, fn)))
-            key = {k: r[k] for k in ("mm_type", "la_share", "shock_r", "seed")}
+            key = {k: r[k] for k in ("variant", "mm_type", "la_share", "shock_r", "seed") if k in r}
             row = {**key, **{k: r[k] for k in ("daily_vol_%", "mm_quoting_share", "mean_spread_ticks",
                                               "price_min", "hold_loss_averse_s", "hold_neutral_s")}}
             row.update({f"mm_exits_reason{k}": v for k, v in r["mm_exits"].items()})
@@ -127,6 +151,6 @@ if __name__ == "__main__":
     if cmd == "run":
         n = int(sys.argv[3]) if len(sys.argv) > 3 else 500
         w = int(sys.argv[4]) if len(sys.argv) > 4 else os.cpu_count()
-        run(name, n, w)
+        run(name, n, w, reverse=len(sys.argv) > 5 and sys.argv[5] == "reverse")
     elif cmd == "collate":
         collate(name)
