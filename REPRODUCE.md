@@ -58,3 +58,10 @@ python3 analysis/sweep.py collate robust && python3 analysis/stats.py robust
 python3 analysis/robust500.py                # results/robust/h1_500.md and .csv (Table 6, Figure 5)
 python3 analysis/figures.py main robust
 ```
+
+## 7. Withdrawal timing and the experimental market's stylized facts
+
+```bash
+python3 analysis/exit_timing.py run 300 && python3 analysis/exit_timing.py report   # 1,200 days; results/timing/report.md (Table 5)
+python3 analysis/facts_table.py 100                                                 # Table 1, experimental-market column
+```
