@@ -1,0 +1,92 @@
+{
+  "version": "2.0.0",
+  "options": {
+    "cwd": "${workspaceFolder}/walkthrough/demo"
+  },
+  "presentation": {
+    "reveal": "always",
+    "panel": "dedicated",
+    "clear": true,
+    "focus": false
+  },
+  "tasks": [
+    {
+      "label": "0 Set up demo copy",
+      "type": "shell",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "command": "rm -rf walkthrough/demo && mkdir -p walkthrough/demo/build walkthrough/demo/results/main walkthrough/demo/results/robust && cp -r src tests analysis configs walkthrough/demo/ && cp results/main/days.csv results/main/events_A.csv results/main/events_B.csv walkthrough/demo/results/main/ && cp results/robust/days.csv results/robust/events_A.csv walkthrough/demo/results/robust/ && echo 'Demo copy ready in walkthrough/demo (your real results are untouched)'",
+      "problemMatcher": []
+    },
+    {
+      "label": "00 Install Python packages (one time)",
+      "type": "shell",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "command": "set -x; python3 -m venv walkthrough/.venv && walkthrough/.venv/bin/pip install --upgrade pip -q && walkthrough/.venv/bin/pip install -r requirements.txt && walkthrough/.venv/bin/python -c 'import numpy,scipy,pandas,statsmodels,matplotlib,tabulate; print(\"All packages ready\")'",
+      "problemMatcher": []
+    },
+    {
+      "label": "1 Build simulator and tests (C++)",
+      "type": "shell",
+      "command": "set -x; clang++ -std=c++20 -O2 src/main.cpp -o build/sim && clang++ -std=c++20 -O2 tests/tests.cpp -o build/tests && echo 'Build OK'",
+      "problemMatcher": []
+    },
+    {
+      "label": "2 Run unit tests",
+      "type": "shell",
+      "command": "set -x; cd build && time ./tests",
+      "problemMatcher": []
+    },
+    {
+      "label": "3 Simulate one day: mechanical vs psychological",
+      "type": "shell",
+      "command": "set -x; ./build/sim 10009 mech.bin 6.5 lite $(cat configs/baseline.args) mm_type=0 la_share=0 shock=1 shock_r=1.0; ./build/sim 10009 psych.bin 6.5 lite $(cat configs/baseline.args) mm_type=1 la_share=0 shock=1 shock_r=1.0; ./build/sim 10009 calm.bin 6.5 lite $(cat configs/baseline.args) mm_type=0 la_share=0.5 shock=0",
+      "problemMatcher": []
+    },
+    {
+      "label": "4 Stylized-facts check",
+      "type": "shell",
+      "command": "set -x; ${workspaceFolder}/walkthrough/.venv/bin/python analysis/stylized_facts.py calm.bin mech.bin psych.bin",
+      "problemMatcher": []
+    },
+    {
+      "label": "5 Crash detector",
+      "type": "shell",
+      "command": "set -x; ${workspaceFolder}/walkthrough/.venv/bin/python analysis/crashes.py --selftest; ${workspaceFolder}/walkthrough/.venv/bin/python analysis/crashes.py mech.bin; ${workspaceFolder}/walkthrough/.venv/bin/python analysis/crashes.py psych.bin",
+      "problemMatcher": []
+    },
+    {
+      "label": "6 Calibration control (4 seeds)",
+      "type": "shell",
+      "command": "set -x; ${workspaceFolder}/walkthrough/.venv/bin/python analysis/calibration_control.py 4",
+      "problemMatcher": []
+    },
+    {
+      "label": "7 Sweep runner demo (48 days)",
+      "type": "shell",
+      "command": "set -x; ${workspaceFolder}/walkthrough/.venv/bin/python analysis/sweep.py run demo 2 4 && ${workspaceFolder}/walkthrough/.venv/bin/python analysis/sweep.py collate demo && head -3 results/demo/days.csv",
+      "problemMatcher": []
+    },
+    {
+      "label": "8 Statistics (self-test + real 12,000 days)",
+      "type": "shell",
+      "command": "set -x; ${workspaceFolder}/walkthrough/.venv/bin/python analysis/stats.py --selftest && ${workspaceFolder}/walkthrough/.venv/bin/python analysis/stats.py main",
+      "problemMatcher": []
+    },
+    {
+      "label": "9 Robustness table (500 seeds)",
+      "type": "shell",
+      "command": "set -x; ${workspaceFolder}/walkthrough/.venv/bin/python analysis/robust500.py",
+      "problemMatcher": []
+    },
+    {
+      "label": "10 Paper figures",
+      "type": "shell",
+      "command": "set -x; mkdir -p paper/figures && ${workspaceFolder}/walkthrough/.venv/bin/python analysis/figures.py main robust && ls paper/figures",
+      "problemMatcher": []
+    }
+  ]
+}
